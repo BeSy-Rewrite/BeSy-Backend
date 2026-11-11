@@ -479,7 +479,7 @@ public class PDFOrder {
             if (item.getQuantity() > 0) {
                 BigDecimal netPrice;
                 try {
-                    netPrice = item.getVatType() == VatType.netto
+                    netPrice = item.getVatType() == VatType.NETTO
                             ? item.getPricePerUnit()
                             : PriceConversionService.convertGrossPriceToNetPrice(item.getPricePerUnit(),
                                     item.getVat());

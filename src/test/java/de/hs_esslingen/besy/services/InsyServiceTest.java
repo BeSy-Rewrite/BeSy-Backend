@@ -116,7 +116,7 @@ class InsyServiceTest {
         item.setId(new ItemId(100L, 1));
         item.setName("Item A");
         item.setPricePerUnit(BigDecimal.valueOf(10));
-        item.setVatType(VatType.brutto);
+        item.setVatType(VatType.BRUTTO);
         item.setQuantity(2L);
         item.setMigratedToInsy(false);
 

@@ -258,7 +258,7 @@ class UnicodeDiagnostic {
         item.setQuantity(1L);
         item.setVat(vat);
         item.setVatValue(vat.getValue());
-        item.setVatType(VatType.netto);
+        item.setVatType(VatType.NETTO);
         item.setMigratedToInsy(false);
         return item;
     }

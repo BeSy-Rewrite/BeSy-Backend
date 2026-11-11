@@ -354,8 +354,8 @@ class OrderPdfGoldenTest {
             // IMPORTANT: a single VAT instance => Set<Vat>.size() == 1 =>
             // Single-VAT branch
             Vat vat19 = vat("19.00");
-            f.items.add(item(100L, 1, "Laptop 14 Zoll", "1200.00", 2L, vat19, VatType.netto));
-            f.items.add(item(100L, 2, "Dockingstation", "200.00", 1L, vat19, VatType.netto));
+            f.items.add(item(100L, 1, "Laptop 14 Zoll", "1200.00", 2L, vat19, VatType.NETTO));
+            f.items.add(item(100L, 2, "Dockingstation", "200.00", 1L, vat19, VatType.NETTO));
 
             f.quotations.add(quotation(100L, (short) 2, "Mitbewerber A GmbH", "2400.00", LocalDate.of(2026, 1, 5)));
             f.quotations.add(quotation(100L, (short) 3, "Mitbewerber B AG", "2550.50", LocalDate.of(2026, 1, 7)));
@@ -364,7 +364,7 @@ class OrderPdfGoldenTest {
 
         static Fixture mixedVat() {
             Fixture f = completeSingleVat();
-            f.items.add(item(100L, 3, "Fachbuch", "39.90", 3L, vat("7.00"), VatType.netto));
+            f.items.add(item(100L, 3, "Fachbuch", "39.90", 3L, vat("7.00"), VatType.NETTO));
             return f;
         }
 
@@ -374,8 +374,8 @@ class OrderPdfGoldenTest {
             f.order.setPercentageDiscount(BigDecimal.ZERO);
             f.order.setCommentForSupplier("Nur ein Satz erwartet.");
             // two SEPARATE instances with the same value -> identity-based set
-            f.items.add(item(101L, 1, "Maus", "20.00", 1L, vat("19.00"), VatType.netto));
-            f.items.add(item(101L, 2, "Tastatur", "30.00", 1L, vat("19.00"), VatType.netto));
+            f.items.add(item(101L, 1, "Maus", "20.00", 1L, vat("19.00"), VatType.NETTO));
+            f.items.add(item(101L, 2, "Tastatur", "30.00", 1L, vat("19.00"), VatType.NETTO));
             return f;
         }
 
@@ -394,8 +394,8 @@ class OrderPdfGoldenTest {
             Vat vat19 = vat("19.00");
             f.items.add(item(102L, 1, "Bürostuhl mit Rückenlehne, höhenverstellbar, "
                     + "inkl. Armlehnen und fünf Jahren Garantie auf alle Verschleißteile",
-                    "476.00", 2L, vat19, VatType.brutto));
-            f.items.add(item(102L, 2, "Möbelstück", "119.00", 1L, vat19, VatType.brutto));
+                    "476.00", 2L, vat19, VatType.BRUTTO));
+            f.items.add(item(102L, 2, "Möbelstück", "119.00", 1L, vat19, VatType.BRUTTO));
             return f;
         }
 
@@ -429,7 +429,7 @@ class OrderPdfGoldenTest {
             f.order.setPercentageDiscount(BigDecimal.ZERO);
             f.order.setCommentForSupplier("Keine Genehmigung vorhanden.");
 
-            f.items.add(item(104L, 1, "Ersatzteil", "50.00", 1L, vat("19.00"), VatType.netto));
+            f.items.add(item(104L, 1, "Ersatzteil", "50.00", 1L, vat("19.00"), VatType.NETTO));
             return f;
         }
 
@@ -445,7 +445,7 @@ class OrderPdfGoldenTest {
             f.order.setPercentageDiscount(BigDecimal.ZERO);
             f.order.setCommentForSupplier("Ermäßigter Steuersatz.");
 
-            f.items.add(item(105L, 1, "Fachliteratur-Paket", "1050.00", 1L, vat("7.90"), VatType.netto));
+            f.items.add(item(105L, 1, "Fachliteratur-Paket", "1050.00", 1L, vat("7.90"), VatType.NETTO));
             return f;
         }
 

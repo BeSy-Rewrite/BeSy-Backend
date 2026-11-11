@@ -91,7 +91,7 @@ public class Item {
     @Column(name = "preferred_list_number")
     private String preferredListNumber;
 
-    @ColumnDefault("'netto'")
+    @ColumnDefault("'NETTO'")
     @Column(name = "vat_type", nullable = false)
     @Enumerated(EnumType.STRING)
     private VatType vatType;
@@ -129,5 +129,4 @@ public class Item {
         return id != null ? id.getOrderId() : null;
     }
 }
-
 

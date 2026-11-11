@@ -109,7 +109,7 @@ public final class OrderPdfCalculator {
         }
 
         private static BigDecimal netPriceOf(Item item) {
-                return item.getVatType() == VatType.netto
+                return item.getVatType() == VatType.NETTO
                                 ? item.getPricePerUnit()
                                 : PriceConversionService.convertGrossPriceToNetPrice(item.getPricePerUnit(),
                                                 item.getVat());

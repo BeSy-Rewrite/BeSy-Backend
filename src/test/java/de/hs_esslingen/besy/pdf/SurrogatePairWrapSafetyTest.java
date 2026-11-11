@@ -129,7 +129,7 @@ class SurrogatePairWrapSafetyTest {
             item.setQuantity(1L);
             item.setPricePerUnit(new BigDecimal("1.00"));
             item.setVat(vat());
-            item.setVatType(VatType.netto);
+            item.setVatType(VatType.NETTO);
 
             @SuppressWarnings("unchecked")
             List<Item> wrapped = (List<Item>) wrapItem.invoke(order, item);

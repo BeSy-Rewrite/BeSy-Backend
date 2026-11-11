@@ -81,7 +81,7 @@ class ItemServiceTest {
                 PreferredList.RZ,
                 "PL-1",
                 BigDecimal.valueOf(19),
-                VatType.netto);
+                VatType.NETTO);
 
         item = new Item();
         item.setName("Item A");
@@ -91,7 +91,7 @@ class ItemServiceTest {
         item.setArticleId("A-1");
         item.setComment("Comment");
         item.setVatValue(BigDecimal.valueOf(19));
-        item.setVatType(VatType.netto);
+        item.setVatType(VatType.NETTO);
         item.setPreferredList(PreferredList.RZ);
         item.setPreferredListNumber("PL-1");
 
@@ -106,7 +106,7 @@ class ItemServiceTest {
                 null,
                 PreferredList.RZ,
                 "PL-1",
-                VatType.netto);
+                VatType.NETTO);
 
         order = new Order();
         order.setId(100L);
@@ -145,7 +145,7 @@ class ItemServiceTest {
         item2.setArticleId("B-1");
         item2.setComment("Comment 2");
         item2.setVatValue(BigDecimal.valueOf(19));
-        item2.setVatType(VatType.netto);
+        item2.setVatType(VatType.NETTO);
         item2.setPreferredList(PreferredList.RZ);
         item2.setPreferredListNumber("PL-2");
         List<Item> mappedItems = List.of(item, item2);

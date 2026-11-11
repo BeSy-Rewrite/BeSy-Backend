@@ -234,7 +234,7 @@ class OrderPdfGeneratorTest {
         i.setQuantityUnit("Stk");
         i.setVat(vat);
         i.setVatValue(vat.getValue());
-        i.setVatType(VatType.netto);
+        i.setVatType(VatType.NETTO);
         return i;
     }
 

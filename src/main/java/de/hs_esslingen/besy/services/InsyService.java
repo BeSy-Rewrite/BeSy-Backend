@@ -6,7 +6,6 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
-import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -91,7 +90,7 @@ public class InsyService {
                                                 .mapToObj(i -> {
                                                         InsyItemRequestDTO requestItem = new InsyItemRequestDTO();
                                                         requestItem.setItemId(item.getItemId());
-                                                        BigDecimal grossPrice = item.getVatType() == VatType.brutto
+                                                        BigDecimal grossPrice = item.getVatType() == VatType.BRUTTO
                                                                         ? item.getPricePerUnit()
                                                                         : PriceConversionService
                                                                                         .convertNetPriceToGrossPrice(
