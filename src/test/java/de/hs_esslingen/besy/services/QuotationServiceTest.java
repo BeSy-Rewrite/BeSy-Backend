@@ -71,10 +71,12 @@ class QuotationServiceTest {
                 "Quote Co",
                 "Quote City",
                 LocalDate.of(2025, 1, 10),
-                BigDecimal.valueOf(123.45));
+                BigDecimal.valueOf(123.45),
+                true);
 
         responseDto = new QuotationResponseDTO(
                 (short) 1,
+                true,
                 LocalDate.of(2025, 1, 10),
                 BigDecimal.valueOf(123.45),
                 "Quote Co",
@@ -110,18 +112,15 @@ class QuotationServiceTest {
         quotation2.setQuoteDate(LocalDate.of(2025, 2, 10));
 
         List<Quotation> mapped = List.of(quotation, quotation2);
-        List<QuotationResponseDTO> responseDtos = List.of(responseDto, responseDto);
 
         when(quotationRequestMapper.toEntity(requestDtos)).thenReturn(mapped);
         when(orderRepository.getReferenceById(orderId)).thenReturn(order);
         when(quotationRepository.findByOrderId(orderId)).thenReturn(List.of());
         when(quotationRepository.saveAll(mapped)).thenReturn(mapped);
-        when(quotationResponseMapper.toDto(mapped)).thenReturn(responseDtos);
 
-        ResponseEntity<List<QuotationResponseDTO>> response = quotationService.createQuotation(orderId, requestDtos);
+        List<Quotation> response = quotationService.createQuotations(orderId, requestDtos);
 
-        assertEquals(200, response.getStatusCode().value());
-        assertEquals(responseDtos, response.getBody());
+        assertSame(mapped, response);
 
         ArgumentCaptor<List<Quotation>> captor = ArgumentCaptor.forClass(List.class);
         verify(quotationRepository).saveAll(captor.capture());
@@ -135,7 +134,6 @@ class QuotationServiceTest {
         verify(quotationRequestMapper).toEntity(requestDtos);
         verify(orderRepository).getReferenceById(orderId);
         verify(quotationRepository).findByOrderId(orderId);
-        verify(quotationResponseMapper).toDto(mapped);
     }
 
     @Test
@@ -151,12 +149,10 @@ class QuotationServiceTest {
         when(orderRepository.getReferenceById(orderId)).thenReturn(order);
         when(quotationRepository.findByOrderId(orderId)).thenReturn(List.of(existing));
         when(quotationRepository.saveAll(any(List.class))).thenReturn(List.of(quotation));
-        when(quotationResponseMapper.toDto(any(List.class))).thenReturn(List.of(responseDto));
 
-        ResponseEntity<List<QuotationResponseDTO>> response = quotationService.createQuotation(orderId, requestDtos);
+        List<Quotation> response = quotationService.createQuotations(orderId, requestDtos);
 
-        assertEquals(200, response.getStatusCode().value());
-        assertEquals(List.of(responseDto), response.getBody());
+        assertEquals(List.of(quotation), response);
 
         ArgumentCaptor<List<Quotation>> captor = ArgumentCaptor.forClass(List.class);
         verify(quotationRepository).saveAll(captor.capture());

@@ -1,14 +1,24 @@
 package de.hs_esslingen.besy.models;
 
-import lombok.AllArgsConstructor;
-import lombok.RequiredArgsConstructor;
-import lombok.Builder;
-import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.EmbeddedId;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.MapsId;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import lombok.Setter;
 
 @Getter
 @Setter
@@ -49,10 +59,18 @@ public class Quotation {
     @JoinColumn(name = "order_id", nullable = false)
     private Order order;
 
-    @Column(name = "quote_date", nullable = false)
+    /**
+     * true = supplier submitted a real quote (date + price required)
+     * false = supplier is only listed as a reference (no date/price)
+     */
+    @Builder.Default
+    @Column(name = "has_quote", nullable = false)
+    private boolean hasQuote = true;
+
+    @Column(name = "quote_date")
     private LocalDate quoteDate;
 
-    @Column(name = "price", nullable = false, precision = 10, scale = 2)
+    @Column(name = "price", precision = 10, scale = 2)
     private BigDecimal price;
 
     @Column(name = "company_name", nullable = false)
@@ -60,7 +78,6 @@ public class Quotation {
 
     @Column(name = "company_city", nullable = false)
     private String companyCity;
-
 
     /**
      * Returns the index part of the embedded ID.
@@ -83,6 +100,16 @@ public class Quotation {
     public Long getOrderId() {
         return id != null ? id.getOrderId() : null;
     }
+
+    @PrePersist
+    @PreUpdate
+    private void validateQuoteData() {
+        if (hasQuote && (quoteDate == null || price == null)) {
+            throw new IllegalStateException("Quote date and price are required when a quote exists.");
+        }
+        if (!hasQuote) {
+            quoteDate = null;
+            price = null;
+        }
+    }
 }
-
-

@@ -71,6 +71,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 
 @RestController
@@ -359,12 +360,12 @@ public class OrderController {
     @ApiResponse(responseCode = "409", description = "Zugehöriges Vergleichsangebot mit dem Index `index` existiert bereits.")
     public ResponseEntity<List<QuotationResponseDTO>> createOrderQuotation(
             @Parameter(description = "Die eindeutige ID der Bestellung, für welche neue Vergleichsangebote angelegt werden sollen.") @PathVariable("order-id") Long id,
-            @RequestBody List<QuotationRequestDTO> dtos) {
+            @Valid @RequestBody List<@Valid QuotationRequestDTO> dtos) {
         if (!orderService.existsOrderById(id))
             throw new NotFoundException("Bestellung nicht gefunden.");
         if (!orderService.isOrderStatusEqual(id, OrderStatus.IN_PROGRESS))
             throw new BadRequestException("Bestellstatus befindet sich nicht in Bearbeitung!");
-        return quotationService.createQuotation(id, dtos);
+        return ResponseEntity.ok(quotationResponseMapper.toDto(quotationService.createQuotations(id, dtos)));
     }
 
     @PatchMapping("{order-id}/quotations/{quotation-id}")
@@ -376,7 +377,7 @@ public class OrderController {
     public ResponseEntity<QuotationResponseDTO> updateOrderQuotation(
             @Parameter(description = "ID der Bestellung, deren Angebot aktualisiert werden soll.") @PathVariable("order-id") Long orderId,
             @Parameter(description = "ID des zu aktualisierenden Angebots.") @PathVariable("quotation-id") Short index,
-            @RequestBody QuotationRequestDTO dto) {
+            @Valid @RequestBody QuotationRequestDTO dto) {
         if (!orderService.existsOrderById(orderId))
             throw new NotFoundException("Bestellung nicht gefunden.");
         if (!quotationService.existsQuotation(orderId, index))

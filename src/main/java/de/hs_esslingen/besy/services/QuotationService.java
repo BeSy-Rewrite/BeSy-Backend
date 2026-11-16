@@ -1,6 +1,7 @@
 package de.hs_esslingen.besy.services;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.springframework.http.ResponseEntity;
@@ -33,13 +34,18 @@ public class QuotationService {
         return ResponseEntity.ok(quotationResponseDTOS);
     }
 
-    public ResponseEntity<List<QuotationResponseDTO>> createQuotation(Long orderId, List<QuotationRequestDTO> dtos) {
+    public List<Quotation> createQuotations(Long orderId, List<QuotationRequestDTO> dtos) {
         List<Quotation> quotations = quotationRequestMapper.toEntity(dtos);
         Order order = orderRepository.getReferenceById(orderId);
 
         // Server-side id generation
-        int smallestIndex = quotationRepository.findByOrderId(orderId).size();
-        AtomicInteger indexCounter = new AtomicInteger(smallestIndex);
+        int maxIndex = quotationRepository.findByOrderId(orderId).stream()
+                .map(Quotation::getIndex)
+                .filter(Objects::nonNull)
+                .mapToInt(Short::intValue)
+                .max()
+                .orElse(0);
+        AtomicInteger indexCounter = new AtomicInteger(maxIndex);
 
         quotations.forEach(quotation -> {
             QuotationId quotationId = new QuotationId(orderId, (short) indexCounter.incrementAndGet());
@@ -47,9 +53,7 @@ public class QuotationService {
             quotation.setId(quotationId);
             quotation.setOrder(order);
         });
-        List<Quotation> quotationsPersisted = quotationRepository.saveAll(quotations);
-        List<QuotationResponseDTO> quotationResponseDTOS = quotationResponseMapper.toDto(quotationsPersisted);
-        return ResponseEntity.ok(quotationResponseDTOS);
+        return quotationRepository.saveAll(quotations);
     }
 
     public void deleteQuotation(Long orderId, Short index) {
@@ -66,6 +70,10 @@ public class QuotationService {
                 .orElseThrow(() -> new NotFoundException("Quotation not found"));
 
         quotationRequestMapper.partialUpdate(quotation, dto);
+        if (!quotation.isHasQuote()) {
+            quotation.setQuoteDate(null);
+            quotation.setPrice(null);
+        }
         return quotationRepository.save(quotation);
     }
 }

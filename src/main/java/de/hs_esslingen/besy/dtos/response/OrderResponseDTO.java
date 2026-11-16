@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import de.hs_esslingen.besy.enums.OrderStatus;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Value;
 
@@ -14,15 +15,19 @@ import lombok.Value;
  */
 @Value
 public class OrderResponseDTO implements Serializable {
+    @NotNull
     Long id;
     String primaryCostCenterId;
     @Size(min = 2, max = 2)
     String bookingYear;
     Short autoIndex;
+    @NotNull
     LocalDateTime createdDate;
     String legacyAlias;
     Long ownerId;
+    @NotNull
     String contentDescription;
+    @NotNull
     OrderStatus status;
     CurrencyResponseDTO currency;
     String comment;
