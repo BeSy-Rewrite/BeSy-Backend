@@ -12,7 +12,10 @@ import lombok.Value;
 public class UserResponseDTO implements Serializable {
     @NotNull
     long id;
+    @NotNull
     String surname;
+    @NotNull
     String name;
+    @NotNull
     String email;
 }
