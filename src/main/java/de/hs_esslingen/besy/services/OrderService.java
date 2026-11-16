@@ -22,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import de.hs_esslingen.besy.configurations.SpecificationHelper;
 import de.hs_esslingen.besy.configurations.ValidationHelper;
+import de.hs_esslingen.besy.dtos.request.OrderBaseDTO;
+import de.hs_esslingen.besy.dtos.request.OrderPatchDTO;
 import de.hs_esslingen.besy.dtos.request.OrderRequestDTO;
 import de.hs_esslingen.besy.dtos.response.OrderResponseDTO;
 import de.hs_esslingen.besy.dtos.response.OrderStatusHistoryResponseDTO;
@@ -236,7 +238,7 @@ public class OrderService {
 
     }
 
-    public Order updateOrder(OrderRequestDTO dto, Long id) {
+    public Order updateOrder(OrderPatchDTO dto, Long id) {
         Order order = orderRepository.findById(id).get();
         orderRequestMapper.partialUpdate(order, dto);
         this.mapForeignRelationships(order, dto, null);
@@ -416,7 +418,7 @@ public class OrderService {
 
     }
 
-    private Order mapForeignRelationships(Order order, OrderRequestDTO dto, Jwt jwt) {
+    private Order mapForeignRelationships(Order order, OrderBaseDTO dto, Jwt jwt) {
         if (dto.getCurrencyShort() != null) {
             Currency currency = currencyRepository.getReferenceById(dto.getCurrencyShort());
             order.setCurrency(currency);

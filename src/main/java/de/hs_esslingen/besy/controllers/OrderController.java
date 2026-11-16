@@ -39,6 +39,8 @@ import org.springframework.web.multipart.MultipartFile;
 import de.hs_esslingen.besy.dtos.request.ApprovalRequestDTO;
 import de.hs_esslingen.besy.dtos.request.InvoiceRequestDTO;
 import de.hs_esslingen.besy.dtos.request.ItemRequestDTO;
+import de.hs_esslingen.besy.dtos.request.OrderBaseDTO;
+import de.hs_esslingen.besy.dtos.request.OrderPatchDTO;
 import de.hs_esslingen.besy.dtos.request.OrderRequestDTO;
 import de.hs_esslingen.besy.dtos.request.QuotationRequestDTO;
 import de.hs_esslingen.besy.dtos.response.ApprovalResponseDTO;
@@ -186,7 +188,7 @@ public class OrderController {
     @ApiResponse(responseCode = "500", description = "Interner Serverfehler.")
     public ResponseEntity<OrderResponseDTO> updateOrder(
             @Parameter(description = "Die eindeutige ID der Bestellung, die verändert werden soll.") @PathVariable("order-id") Long id,
-            @RequestBody OrderRequestDTO dto) {
+            @RequestBody OrderPatchDTO dto) {
         if (!orderService.existsOrderById(id))
             throw new NotFoundException("Bestellung nicht gefunden.");
         if (!orderService.isOrderStatusEqual(id, OrderStatus.IN_PROGRESS) && hasNonCommentUpdates(dto))
@@ -194,7 +196,7 @@ public class OrderController {
         return ResponseEntity.ok(orderResponseMapper.toDto(orderService.updateOrder(dto, id)));
     }
 
-    private boolean hasNonCommentUpdates(OrderRequestDTO dto) {
+    private boolean hasNonCommentUpdates(OrderBaseDTO dto) {
         if (dto == null)
             return false;
 

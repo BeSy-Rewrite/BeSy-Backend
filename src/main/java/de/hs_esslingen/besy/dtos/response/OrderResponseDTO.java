@@ -32,7 +32,6 @@ public class OrderResponseDTO implements Serializable {
     CurrencyResponseDTO currency;
     String comment;
     String commentForSupplier;
-    String quoteNumber;
     String quoteSign;
     LocalDate quoteDate;
     BigDecimal quotePrice;

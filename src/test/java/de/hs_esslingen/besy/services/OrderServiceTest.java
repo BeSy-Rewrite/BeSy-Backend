@@ -40,6 +40,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import de.hs_esslingen.besy.configurations.ValidationHelper;
+import de.hs_esslingen.besy.dtos.request.OrderPatchDTO;
 import de.hs_esslingen.besy.dtos.request.OrderRequestDTO;
 import de.hs_esslingen.besy.dtos.response.OrderResponseDTO;
 import de.hs_esslingen.besy.dtos.response.OrderStatusHistoryResponseDTO;
@@ -139,6 +140,7 @@ class OrderServiceTest {
     private OrderService orderService;
     private Order order;
     private OrderRequestDTO requestDto;
+    private OrderPatchDTO patchDto;
     private OrderResponseDTO responseDto;
     private Jwt jwtWithRole;
     private Jwt jwtWithoutRole;
@@ -160,39 +162,74 @@ class OrderServiceTest {
         order.setOwnerId(1l);
         order.setSupplierId(2);
 
-        requestDto = new OrderRequestDTO(
-                "CC-1",
-                "25",
-                "LA",
-                1l,
-                "Content",
-                "EUR",
-                "Comment",
-                "Comment Supplier",
-                "Q-1",
-                "QS",
-                null,
-                BigDecimal.valueOf(100),
-                10L,
-                11L,
-                12L,
-                "CUST-1",
-                2,
-                "CC-2",
-                BigDecimal.valueOf(0),
-                BigDecimal.valueOf(10),
-                BigDecimal.valueOf(0),
-                (short) 0,
-                false,
-                false,
-                false,
-                false,
-                false,
-                false,
-                "",
-                "DFG",
-                100,
-                101);
+        // TODO: Use builder pattern for creating DTOs to avoid long constructor calls
+        requestDto = OrderRequestDTO.builder()
+                .primaryCostCenterId("CC-1")
+                .bookingYear("25")
+                .legacyAlias("LA")
+                .ownerId(1l)
+                .contentDescription("Content")
+                .currencyShort("EUR")
+                .comment("Comment")
+                .commentForSupplier("Comment Supplier")
+                .quoteSign("QS")
+                .quoteDate(null)
+                .quotePrice(BigDecimal.valueOf(100))
+                .deliveryPersonId(10L)
+                .invoicePersonId(11L)
+                .queriesPersonId(12L)
+                .customerId("CUST-1")
+                .supplierId(2)
+                .secondaryCostCenterId("CC-2")
+                .fixedDiscount(BigDecimal.valueOf(0))
+                .percentageDiscount(BigDecimal.valueOf(10))
+                .cashbackPercentage(BigDecimal.valueOf(0))
+                .cashbackDays((short) 0)
+                .flagDecisionCheapestOffer(false)
+                .flagDecisionMostEconomicalOffer(false)
+                .flagDecisionSoleSupplier(false)
+                .flagDecisionContractPartner(false)
+                .flagDecisionPreferredSupplierList(false)
+                .flagDecisionOtherReasons(false)
+                .decisionOtherReasonsDescription("")
+                .dfgKey("DFG")
+                .deliveryAddressId(100)
+                .invoiceAddressId(101)
+                .build();
+
+        patchDto = OrderPatchDTO.builder()
+                .primaryCostCenterId("CC-1")
+                .bookingYear("25")
+                .legacyAlias("LA")
+                .ownerId(1l)
+                .contentDescription("Content")
+                .currencyShort("EUR")
+                .comment("Comment")
+                .commentForSupplier("Comment Supplier")
+                .quoteSign("QS")
+                .quoteDate(null)
+                .quotePrice(BigDecimal.valueOf(100))
+                .deliveryPersonId(10L)
+                .invoicePersonId(11L)
+                .queriesPersonId(12L)
+                .customerId("CUST-1")
+                .supplierId(2)
+                .secondaryCostCenterId("CC-2")
+                .fixedDiscount(BigDecimal.valueOf(0))
+                .percentageDiscount(BigDecimal.valueOf(10))
+                .cashbackPercentage(BigDecimal.valueOf(0))
+                .cashbackDays((short) 0)
+                .flagDecisionCheapestOffer(false)
+                .flagDecisionMostEconomicalOffer(false)
+                .flagDecisionSoleSupplier(false)
+                .flagDecisionContractPartner(false)
+                .flagDecisionPreferredSupplierList(false)
+                .flagDecisionOtherReasons(false)
+                .decisionOtherReasonsDescription("")
+                .dfgKey("DFG")
+                .deliveryAddressId(100)
+                .invoiceAddressId(101)
+                .build();
 
         responseDto = new OrderResponseDTO(
                 1L,
@@ -207,7 +244,6 @@ class OrderServiceTest {
                 null,
                 "Comment",
                 "Comment Supplier",
-                "Q-1",
                 "QS",
                 null,
                 BigDecimal.valueOf(100),
@@ -381,10 +417,10 @@ class OrderServiceTest {
         when(addressRepository.getReferenceById(101)).thenReturn(new Address());
         when(userRepository.getReferenceById(1l)).thenReturn(new User());
 
-        Order updatedOrder = orderService.updateOrder(requestDto, 1L);
+        Order updatedOrder = orderService.updateOrder(patchDto, 1L);
 
         assertSame(order, updatedOrder);
-        verify(orderRequestMapper).partialUpdate(order, requestDto);
+        verify(orderRequestMapper).partialUpdate(order, patchDto);
         verify(orderRepository).save(order);
     }
 
@@ -640,39 +676,11 @@ class OrderServiceTest {
     @Test
     @Disabled
     void should_map_owner_from_jwt_when_owner_id_null() {
-        OrderRequestDTO dto = new OrderRequestDTO(
-                "CC-1",
-                "25",
-                null,
-                null,
-                "Content",
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                2,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null);
+        OrderRequestDTO dto = OrderRequestDTO.builder()
+                .primaryCostCenterId("CC-1")
+                .bookingYear("25")
+                .contentDescription("Content")
+                .build();
 
         Order mapped = new Order();
         when(orderRequestMapper.toEntity(dto)).thenReturn(mapped);
@@ -692,10 +700,11 @@ class OrderServiceTest {
 
     @Test
     void should_not_map_foreign_relationships_when_ids_null() {
-        OrderRequestDTO dto = new OrderRequestDTO(
-                null, null, null, null, "Content", null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null);
+        OrderRequestDTO dto = OrderRequestDTO.builder()
+                .primaryCostCenterId(null)
+                .bookingYear(null)
+                .contentDescription("Content")
+                .build();
         Order mapped = new Order();
         when(orderRequestMapper.toEntity(dto)).thenReturn(mapped);
         when(orderRepository.findTopByPrimaryCostCenterIdAndBookingYearOrderByAutoIndexDesc(null, null))
