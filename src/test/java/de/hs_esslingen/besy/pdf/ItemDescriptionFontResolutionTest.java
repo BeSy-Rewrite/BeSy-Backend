@@ -25,7 +25,7 @@ class ItemDescriptionFontResolutionTest {
             PDAcroForm acroForm = doc.getDocumentCatalog().getAcroForm();
             EmbeddedFontProvider fontProvider = new EmbeddedFontProvider();
             fontProvider.init();
-            PDFOrder order = new PDFOrder().parseOrder(acroForm, doc, fontProvider);
+            PDFOrder order = new PDFOrder(acroForm, doc, fontProvider);
 
             PDFont resolvedFont = itemDescriptionFontOf(order);
 
@@ -43,7 +43,7 @@ class ItemDescriptionFontResolutionTest {
             PDAcroForm acroForm = doc.getDocumentCatalog().getAcroForm();
             EmbeddedFontProvider fontProvider = new EmbeddedFontProvider();
             fontProvider.init();
-            PDFOrder order = new PDFOrder().parseOrder(acroForm, doc, fontProvider);
+            PDFOrder order = new PDFOrder(acroForm, doc, fontProvider);
 
             java.lang.reflect.Method getStringWidth = PDFOrder.class
                     .getDeclaredMethod("getStringWidth", String.class);

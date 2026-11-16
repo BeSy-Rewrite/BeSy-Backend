@@ -133,7 +133,7 @@ class PdfSafeFieldWriterFallbackFontTest {
         PDAcroForm acroForm = doc.getDocumentCatalog().getAcroForm();
         EmbeddedFontProvider fontProvider = new EmbeddedFontProvider();
         fontProvider.init();
-        return new PDFOrder().parseOrder(acroForm, doc, fontProvider);
+        return new PDFOrder(acroForm, doc, fontProvider);
     }
 
     private byte[] saveAndGet(PDDocument doc) throws IOException {

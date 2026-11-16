@@ -36,7 +36,7 @@ class SurrogatePairWrapSafetyTest {
         PDAcroForm acroForm = document.getDocumentCatalog().getAcroForm();
         EmbeddedFontProvider fontProvider = new EmbeddedFontProvider();
         fontProvider.init();
-        order = new PDFOrder().parseOrder(acroForm, document, fontProvider);
+        order = new PDFOrder(acroForm, document, fontProvider);
 
         avoidSurrogateSplit = PDFOrder.class.getDeclaredMethod("avoidSurrogateSplit", String.class, int.class);
         avoidSurrogateSplit.setAccessible(true);

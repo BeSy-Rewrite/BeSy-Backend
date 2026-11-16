@@ -177,7 +177,7 @@ class UnicodeDiagnostic {
             PDAcroForm acroForm = doc.getDocumentCatalog().getAcroForm();
             EmbeddedFontProvider fontProvider = new EmbeddedFontProvider();
             fontProvider.init();
-            PDFOrder order = new PDFOrder().parseOrder(acroForm, doc, fontProvider);
+            PDFOrder order = new PDFOrder(acroForm, doc, fontProvider);
 
             Method getStringWidth = PDFOrder.class.getDeclaredMethod("getStringWidth", String.class);
             getStringWidth.setAccessible(true);
@@ -202,7 +202,7 @@ class UnicodeDiagnostic {
             PDAcroForm acroForm = doc.getDocumentCatalog().getAcroForm();
             EmbeddedFontProvider fontProvider = new EmbeddedFontProvider();
             fontProvider.init();
-            PDFOrder order = new PDFOrder().parseOrder(acroForm, doc, fontProvider);
+            PDFOrder order = new PDFOrder(acroForm, doc, fontProvider);
 
             Item umlautItem = buildItem(1, 1,
                     "Bürostuhl mit höhenverstellbarer Rückenlehne für Ergänzungsmöbel äöüÄÖÜß Testtexttesttext");
@@ -274,7 +274,7 @@ class UnicodeDiagnostic {
             PDAcroForm acroForm = doc.getDocumentCatalog().getAcroForm();
             EmbeddedFontProvider fontProvider = new EmbeddedFontProvider();
             fontProvider.init();
-            PDFOrder order = new PDFOrder().parseOrder(acroForm, doc, fontProvider);
+            PDFOrder order = new PDFOrder(acroForm, doc, fontProvider);
 
             String probe = "Müller-Lüdenscheid Straße 😀 中文 é ñ ß";
 

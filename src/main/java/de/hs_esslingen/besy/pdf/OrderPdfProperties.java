@@ -28,6 +28,8 @@ public class OrderPdfProperties {
 
     private String defaultLfdNr = "1";
 
+    private String articleIdPrefix = "Art.Nr.: ";
+
     /**
      * Fallback VAT rate used when an order has no items with a VAT rate at
      * all. A {@code BigDecimal} — no string-parsing detour in the calculator.

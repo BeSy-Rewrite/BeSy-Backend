@@ -41,8 +41,7 @@ public class OrderPdfGenerator {
 
     private PDFOrder bindForm(PDDocument document) {
         PDAcroForm acroForm = document.getDocumentCatalog().getAcroForm();
-        PDFOrder form = new PDFOrder();
-        form.parseOrder(acroForm, document, fontProvider);
+        PDFOrder form = new PDFOrder(acroForm, document, fontProvider, properties.getArticleIdPrefix());
         acroForm.setXFA(null);
         return form;
     }

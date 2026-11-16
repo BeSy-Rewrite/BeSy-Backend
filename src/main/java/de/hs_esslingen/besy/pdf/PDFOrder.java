@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -33,7 +35,11 @@ import lombok.extern.slf4j.Slf4j;
 public class PDFOrder {
     public static final int AMOUNT_ITEM_LINES = 15;
 
+    private static final String DEFAULT_ARTICLE_ID_PREFIX = "Art.Nr.: ";
+
     private static final Pattern FONT_NAME_PATTERN = Pattern.compile("/(\\S+)\\s+[-\\d.]+\\s+Tf");
+
+    private String articleIdPrefix;
 
     private PdfSafeFieldWriter fieldWriter;
 
@@ -185,7 +191,17 @@ public class PDFOrder {
     // 7. Zustimmung bei Bestellung von medientechnischen Einrichtungen und Geräten:
     private PDCheckBox orderFlagMediaPermission;
 
-    public PDFOrder parseOrder(PDAcroForm acroForm, PDDocument document, EmbeddedFontProvider fontProvider) {
+    public PDFOrder(PDAcroForm acroForm, PDDocument document, EmbeddedFontProvider fontProvider) {
+        this(acroForm, document, fontProvider, DEFAULT_ARTICLE_ID_PREFIX);
+    }
+
+    public PDFOrder(PDAcroForm acroForm, PDDocument document, EmbeddedFontProvider fontProvider,
+            String articleIdPrefix) {
+        if (articleIdPrefix == null || articleIdPrefix.isBlank()) {
+            this.articleIdPrefix = DEFAULT_ARTICLE_ID_PREFIX;
+        } else {
+            this.articleIdPrefix = articleIdPrefix;
+        }
         fieldWriter = new PdfSafeFieldWriter(document, acroForm, fontProvider);
 
         constructionAndAssemblyFlag = (PDCheckBox) acroForm
@@ -274,8 +290,6 @@ public class PDFOrder {
 
         retrieveDescriptionFontSize();
         retrieveItemDescriptionFont(acroForm);
-
-        return this;
     }
 
     private void retrieveDescriptionFontSize() {
@@ -509,7 +523,17 @@ public class PDFOrder {
      * @return the full description of the item
      */
     private String getFullItemDescription(Item item) {
-        return item.getArticleId() + " " + item.getName();
+        if (item == null) {
+            return "";
+        }
+
+        String articleId = item.getArticleId() == null ? "" : item.getArticleId().toString();
+        String articlePart = articleId.isBlank() ? "" : articleIdPrefix + articleId;
+        String name = item.getName() == null ? "" : item.getName();
+
+        return Stream.of(articlePart, name)
+                .filter(s -> !s.isBlank())
+                .collect(Collectors.joining("; "));
     }
 
     /**
@@ -777,12 +801,12 @@ public class PDFOrder {
      * consistent with row 0 (which the writer feeds pre-formatted strings via
      * {@link #setSupplierQuotationRow(String, String, String)}).
      */
-    public void setQuotations(List<Quotation> items, Locale locale) throws IOException {
+    public void setQuotations(List<Quotation> quotes, Locale locale) throws IOException {
         // We only have 3 quotation fields in the PDF, so we can only set up to 2
         // quotations as the first one is used for the main supplier info
-        int maxQuotations = Math.min(items.size(), this.quotations.size() - 1);
+        int maxQuotations = Math.min(quotes.size(), this.quotations.size() - 1);
         for (int i = 0; i < maxQuotations; i++) {
-            Quotation quotation = items.get(i);
+            Quotation quotation = quotes.get(i);
             PDFQuotation pdfQuotation = this.quotations.get(i + 1);
             pdfQuotation.setIndex(Integer.valueOf(quotation.getIndex()));
             pdfQuotation.setPrice(PdfValueFormatter.formatCurrency(quotation.getPrice()));

@@ -22,7 +22,7 @@ class PdfSafeFieldWriterTest {
             PDAcroForm acroForm = doc.getDocumentCatalog().getAcroForm();
             EmbeddedFontProvider fontProvider = new EmbeddedFontProvider();
             fontProvider.init();
-            PDFOrder order = new PDFOrder().parseOrder(acroForm, doc, fontProvider);
+            PDFOrder order = new PDFOrder(acroForm, doc, fontProvider);
 
             // Must not throw despite emoji + CJK + Latin-1 mix.
             order.setCompanyAddress("Müller-Lüdenscheid Straße 😀 中文 é ñ ß");
@@ -61,7 +61,7 @@ class PdfSafeFieldWriterTest {
             PDAcroForm acroForm = doc.getDocumentCatalog().getAcroForm();
             EmbeddedFontProvider fontProvider = new EmbeddedFontProvider();
             fontProvider.init();
-            PDFOrder order = new PDFOrder().parseOrder(acroForm, doc, fontProvider);
+            PDFOrder order = new PDFOrder(acroForm, doc, fontProvider);
 
             String value = "Büro Straße äöüÄÖÜß";
             order.setCompanyAddress(value);

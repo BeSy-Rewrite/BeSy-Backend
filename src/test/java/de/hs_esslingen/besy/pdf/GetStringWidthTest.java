@@ -24,7 +24,7 @@ class GetStringWidthTest {
         PDAcroForm acroForm = document.getDocumentCatalog().getAcroForm();
         EmbeddedFontProvider fontProvider = new EmbeddedFontProvider();
         fontProvider.init();
-        order = new PDFOrder().parseOrder(acroForm, document, fontProvider);
+        order = new PDFOrder(acroForm, document, fontProvider);
 
         getStringWidth = PDFOrder.class.getDeclaredMethod("getStringWidth", String.class);
         getStringWidth.setAccessible(true);
