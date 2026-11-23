@@ -7,7 +7,6 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
 import org.mapstruct.MappingTarget;
-import org.mapstruct.Named;
 import org.mapstruct.NullValuePropertyMappingStrategy;
 import org.mapstruct.ReportingPolicy;
 
@@ -18,18 +17,19 @@ public interface DocumentMapper {
     @Mapping(source = "documentId.id", target = "id")
     DocumentResponseDTO toDto(Document document);
 
-    @Mapping(source = "documentId.orderId", target = "orderId")
-    @Mapping(source = "documentId.id", target = "id")
     List<DocumentResponseDTO> toDto(List<Document> documents);
 
+    /**
+     * Only maps date and comment. ID, state and paperlessId are set by the service.
+     */
     @Mapping(target = "paperlessId", ignore = true)
-    Document toEntity(DocumentRequestDTO documentRequestDTO);
+    Document toEntity(DocumentRequestDTO dto);
 
-    @Mapping(target = "paperlessId", ignore = true)
-    List<Document> toEntity(List<DocumentRequestDTO> documentRequestDTOs);
-
-    @Named("partialUpdate")
-    @Mapping(target = "paperlessId", ignore = true)
+    /**
+     * {@code paperlessId} is intentionally not mapped, as linking runs through the
+     * service (validation against Paperless).
+     */
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    @Mapping(target = "paperlessId", ignore = true)
     void partialUpdate(@MappingTarget Document entity, DocumentUpdateDTO dto);
 }

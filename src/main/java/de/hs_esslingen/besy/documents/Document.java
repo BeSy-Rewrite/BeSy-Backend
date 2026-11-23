@@ -13,7 +13,7 @@ import jakarta.persistence.Version;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Getter
@@ -22,12 +22,12 @@ import lombok.Setter;
 @Table(name = "documents")
 @Builder
 @AllArgsConstructor
-@RequiredArgsConstructor
+@NoArgsConstructor
 public class Document {
     @EmbeddedId
     private DocumentId documentId;
 
-    @Column(name = "document_date", nullable = true)
+    @Column(name = "document_date")
     private LocalDate documentDate;
 
     @Column(name = "comment", nullable = false, columnDefinition = "TEXT")
@@ -36,31 +36,42 @@ public class Document {
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
-    @Column(name = "paperless_id", nullable = true)
+    /**
+     * Last successfully linked Paperless document.
+     * Remains unchanged on failed replacement upload.
+     */
+    @Column(name = "paperless_id")
     private Long paperlessId;
 
-    @Column(name = "upload_state", nullable = false)
+    @Builder.Default
     @Enumerated(EnumType.STRING)
-    private DocumentState state;
+    @Column(name = "upload_state", nullable = false)
+    private DocumentState state = DocumentState.NONE;
 
-    @Column(name = "error_code", nullable = true)
-    private String errorCode;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "error_code")
+    private DocumentErrorCode errorCode;
 
-    @Column(name = "result_message", nullable = true, columnDefinition = "TEXT")
+    @Column(name = "result_message", columnDefinition = "TEXT")
     private String resultMessage;
 
-    @Column(name = "paperless_task_id", nullable = true)
+    @Column(name = "paperless_task_id")
     private String paperlessTaskId;
 
-    @Column(name = "upload_started_at", nullable = true)
+    @Column(name = "upload_started_at")
     private OffsetDateTime uploadStartedAt;
 
-    @Column(name = "next_poll_at", nullable = true)
+    @Column(name = "next_poll_at")
     private OffsetDateTime nextPollAt;
 
-    @Column(name = "deleted_at", nullable = true)
+    @Column(name = "deleted_at")
     private OffsetDateTime deletedAt;
 
+    /**
+     * Wrapper type: {@code null} = new entity, thus no additional SELECT on first
+     * save().
+     */
     @Version
-    long version;
+    @Column(name = "version", nullable = false)
+    private Long version;
 }

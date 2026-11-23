@@ -123,12 +123,12 @@ class InvoiceServiceTest {
 
     @Test
     void should_return_true_when_invoice_exists() {
-        when(invoiceRepository.existsById("INV-2")).thenReturn(true);
+        when(invoiceRepository.existsByIdAndDeletedAtIsNull("INV-2")).thenReturn(true);
 
         boolean result = invoiceService.existsInvoiceById("INV-2");
 
         assertEquals(true, result);
-        verify(invoiceRepository).existsById("INV-2");
+        verify(invoiceRepository).existsByIdAndDeletedAtIsNull("INV-2");
         verify(invoiceRepository, never()).delete(any(Invoice.class));
         verify(invoiceRepository, never()).deleteById(anyString());
         verify(invoiceRepository, never()).deleteAll();
@@ -136,12 +136,12 @@ class InvoiceServiceTest {
 
     @Test
     void should_return_false_when_invoice_does_not_exist() {
-        when(invoiceRepository.existsById("INV-3")).thenReturn(false);
+        when(invoiceRepository.existsByIdAndDeletedAtIsNull("INV-3")).thenReturn(false);
 
         boolean result = invoiceService.existsInvoiceById("INV-3");
 
         assertEquals(false, result);
-        verify(invoiceRepository).existsById("INV-3");
+        verify(invoiceRepository).existsByIdAndDeletedAtIsNull("INV-3");
         verify(invoiceRepository, never()).delete(any(Invoice.class));
         verify(invoiceRepository, never()).deleteById(anyString());
         verify(invoiceRepository, never()).deleteAll();

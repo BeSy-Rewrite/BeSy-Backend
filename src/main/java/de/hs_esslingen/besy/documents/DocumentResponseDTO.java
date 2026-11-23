@@ -26,4 +26,18 @@ public class DocumentResponseDTO implements Serializable {
     @NotNull
     DocumentState state;
 
+    /**
+     * Only set when the document is in a failed state. The frontend maps the code
+     * to a readable text.
+     */
+    DocumentErrorCode errorCode;
+    /** Raw text from Paperless, only show as detail. */
+    String resultMessage;
+
+    /**
+     * For the frontend: Events with a smaller version than the known one are
+     * discarded.
+     */
+    @NotNull
+    long version;
 }
