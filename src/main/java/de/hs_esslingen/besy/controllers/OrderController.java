@@ -46,7 +46,6 @@ import de.hs_esslingen.besy.enums.OrderStatus;
 import de.hs_esslingen.besy.exceptions.BadRequestException;
 import de.hs_esslingen.besy.exceptions.EntityAlreadyExistsException;
 import de.hs_esslingen.besy.exceptions.NotFoundException;
-import de.hs_esslingen.besy.mappers.request.OrderRequestMapper;
 import de.hs_esslingen.besy.mappers.response.OrderResponseMapper;
 import de.hs_esslingen.besy.models.Order;
 import de.hs_esslingen.besy.pdf.OrderPDFService;
@@ -72,7 +71,6 @@ public class OrderController {
     private final ApprovalService approvalService;
     private final CostCenterService costCenterService;
     private final OrderResponseMapper orderResponseMapper;
-    private final OrderRequestMapper orderRequestMapper;
 
     @GetMapping
     public Page<OrderResponseDTO> getAllOrders(
@@ -237,11 +235,21 @@ public class OrderController {
             throw new NotFoundException("Bestellung nicht gefunden.");
         if (invoiceService.existsInvoiceById(dto.getId()))
             throw new EntityAlreadyExistsException("Rechnung existiert bereits.");
-        // if(!orderService.isOrderStatusEqual(orderId, OrderStatus.IN_PROGRESS)) throw
-        // new BadRequestException("Bestellstatus befindet sich nicht in Bearbeitung!");
         if (!costCenterService.existsById(dto.getCostCenterId()))
             throw new NotFoundException("Kostenstelle nicht gefunden.");
         return this.invoiceService.createInvoice(dto, orderId);
+    }
+
+    @DeleteMapping("{order-id}/invoices/{invoice-id}")
+    public ResponseEntity<String> deleteInvoice(
+            @PathVariable("order-id") Long orderId,
+            @PathVariable("invoice-id") String invoiceId) {
+        if (!orderService.existsOrderById(orderId))
+            throw new NotFoundException("Bestellung nicht gefunden.");
+        if (!invoiceService.existsInvoiceById(invoiceId))
+            return ResponseEntity.noContent().build();
+        this.invoiceService.deleteInvoice(invoiceId);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("{order-id}/quotations")

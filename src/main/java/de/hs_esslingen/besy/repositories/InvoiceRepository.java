@@ -1,13 +1,15 @@
 package de.hs_esslingen.besy.repositories;
 
-import de.hs_esslingen.besy.models.Invoice;
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import java.util.List;
-import java.util.Optional;
+import de.hs_esslingen.besy.models.Invoice;
 
 public interface InvoiceRepository extends JpaRepository<Invoice, String> {
-    Optional<Invoice> findByOrderId(Long orderId);
+    List<Invoice> findAllByOrderIdAndDeletedAtIsNull(Long orderId);
 
-    List<Invoice> findAllByOrderId(Long orderId);
+    boolean existsByIdAndDeletedAtIsNotNull(String id);
+
+    boolean existsByIdAndDeletedAtIsNull(String id);
 }

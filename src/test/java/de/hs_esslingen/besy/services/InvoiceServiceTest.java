@@ -1,11 +1,19 @@
 package de.hs_esslingen.besy.services;
 
-import de.hs_esslingen.besy.dtos.request.InvoiceRequestDTO;
-import de.hs_esslingen.besy.dtos.response.InvoiceResponseDTO;
-import de.hs_esslingen.besy.mappers.request.InvoiceRequestMapper;
-import de.hs_esslingen.besy.mappers.response.InvoiceResponseMapper;
-import de.hs_esslingen.besy.models.Invoice;
-import de.hs_esslingen.besy.repositories.InvoiceRepository;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,19 +23,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import de.hs_esslingen.besy.dtos.request.InvoiceRequestDTO;
+import de.hs_esslingen.besy.dtos.response.InvoiceResponseDTO;
+import de.hs_esslingen.besy.mappers.request.InvoiceRequestMapper;
+import de.hs_esslingen.besy.mappers.response.InvoiceResponseMapper;
+import de.hs_esslingen.besy.models.Invoice;
+import de.hs_esslingen.besy.repositories.InvoiceRepository;
 
 @ExtendWith(MockitoExtension.class)
 class InvoiceServiceTest {
@@ -57,8 +58,7 @@ class InvoiceServiceTest {
                 BigDecimal.valueOf(123.45),
                 LocalDate.of(2025, 1, 10),
                 "Comment",
-                999L
-        );
+                999L);
         invoice = new Invoice();
         invoice.setId("INV-1");
         invoice.setCostCenterId("CC-1");
@@ -74,8 +74,7 @@ class InvoiceServiceTest {
                 LocalDate.of(2025, 1, 10),
                 "Comment",
                 OffsetDateTime.now(),
-                999L
-        );
+                999L);
     }
 
     @Test
@@ -84,13 +83,13 @@ class InvoiceServiceTest {
         List<Invoice> invoices = List.of(invoice);
         List<InvoiceResponseDTO> dtos = List.of(responseDto);
 
-        when(invoiceRepository.findAllByOrderId(orderId)).thenReturn(invoices);
+        when(invoiceRepository.findAllByOrderIdAndDeletedAtIsNull(orderId)).thenReturn(invoices);
         when(invoiceResponseMapper.toDto(invoices)).thenReturn(dtos);
 
         ResponseEntity<List<InvoiceResponseDTO>> response = invoiceService.getAllInvoices(orderId);
 
         assertSame(dtos, response.getBody());
-        verify(invoiceRepository).findAllByOrderId(orderId);
+        verify(invoiceRepository).findAllByOrderIdAndDeletedAtIsNull(orderId);
         verify(invoiceResponseMapper).toDto(invoices);
         verify(invoiceRepository, never()).delete(any(Invoice.class));
         verify(invoiceRepository, never()).deleteById(anyString());

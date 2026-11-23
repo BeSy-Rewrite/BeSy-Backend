@@ -1,15 +1,18 @@
 package de.hs_esslingen.besy.models;
 
-import lombok.AllArgsConstructor;
-import lombok.RequiredArgsConstructor;
-import lombok.Builder;
-import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import lombok.Setter;
 
 @Getter
 @Setter
@@ -44,6 +47,7 @@ public class Invoice {
     @Column(name = "paperless_id", nullable = true)
     private Long paperlessId;
 
+    @Column(name = "deleted_at", nullable = true)
+    private OffsetDateTime deletedAt;
+
 }
-
-
