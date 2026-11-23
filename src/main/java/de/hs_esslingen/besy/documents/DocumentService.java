@@ -1,30 +1,45 @@
 package de.hs_esslingen.besy.documents;
 
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.DigestUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import de.hs_esslingen.besy.documents.paperless.PaperlessClient;
+import de.hs_esslingen.besy.documents.paperless.PaperlessFile;
 import de.hs_esslingen.besy.exceptions.BadRequestException;
 import de.hs_esslingen.besy.exceptions.NotFoundException;
 import de.hs_esslingen.besy.repositories.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Facade used by the controller. Deliberately NOT transactional: it talks to
+ * Paperless, and no database transaction may be open during those HTTP calls.
+ * All writes go through {@link DocumentStateService}.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class DocumentService {
     private final DocumentRepository documentRepository;
     private final OrderRepository orderRepository;
-    private final DocumentMapper documentMapper;
+    private final DocumentStateService states;
+    private final PaperlessClient paperless;
+
+    // ------------------------------------------------------------------ reads
 
     @Transactional(readOnly = true)
     public List<Document> getAllDocuments(Long orderId) {
-        requireOrder(orderId);
+        if (!orderRepository.existsById(orderId)) {
+            throw new NotFoundException("Bestellung nicht gefunden.");
+        }
         return documentRepository.findActiveByOrderId(orderId);
     }
 
@@ -33,69 +48,104 @@ public class DocumentService {
         return findActive(orderId, documentId);
     }
 
-    @Transactional
+    // ----------------------------------------------------------------- writes
+
     public Document createDocument(DocumentRequestDTO dto, Long orderId) {
-        if (dto.getPaperlessId() != null) {
-            // TODO: Validate Paperless ID against Paperless and create document as
-            // COMPLETED
-            throw new BadRequestException("Verknüpfung mit einer Paperless-ID wird noch nicht unterstützt.");
+        Long linked = dto.getPaperlessId();
+        if (linked != null) {
+            requireExistingInPaperless(linked);
         }
-
-        // Locking the order row: serializes the ID assignment per order (like
-        // ItemService)
-        orderRepository.findByIdForUpdate(orderId)
-                .orElseThrow(() -> new NotFoundException("Bestellung nicht gefunden."));
-
-        long nextId = documentRepository.findMaxId(orderId).orElse(0L) + 1;
-
-        Document document = documentMapper.toEntity(dto);
-        document.setDocumentId(new DocumentId(orderId, nextId));
-        document.setCreatedAt(OffsetDateTime.now(ZoneOffset.UTC));
-        document.setState(DocumentState.NONE);
-        return documentRepository.save(document);
+        return states.create(orderId, dto, linked);
     }
 
-    @Transactional
     public Document updateDocument(Long orderId, Long documentId, DocumentUpdateDTO dto) {
         if (dto.getPaperlessId() != null) {
-            // TODO(Schritt 3): assign with validation against Paperless
-            throw new BadRequestException("Verknüpfung mit einer Paperless-ID wird noch nicht unterstützt.");
+            requireExistingInPaperless(dto.getPaperlessId());
         }
-        Document document = findActive(orderId, documentId);
-        documentMapper.partialUpdate(document, dto);
-        return documentRepository.save(document);
+        return states.patch(orderId, documentId, dto);
     }
 
-    @Transactional
+    public Document unlinkFile(Long orderId, Long documentId) {
+        return states.unlink(orderId, documentId);
+    }
+
     public void deleteDocument(Long orderId, Long documentId) {
-        Document document = findActive(orderId, documentId);
-        document.setDeletedAt(OffsetDateTime.now(ZoneOffset.UTC));
-        documentRepository.save(document);
+        states.delete(orderId, documentId);
     }
 
+    /**
+     * Reserve -> (checksum check) -> upload -> store task id. Returns right after
+     * Paperless accepted the file; the result arrives later via the poller.
+     */
     public Document uploadFile(Long orderId, Long documentId, MultipartFile file) {
-        // TODO(Schritt 3): reservieren -> Paperless-Upload -> Task-ID speichern
-        throw new UnsupportedOperationException("Datei-Upload ist noch nicht implementiert.");
+        if (file == null || file.isEmpty()) {
+            throw new BadRequestException("Die Datei ist leer.");
+        }
+        if (file.getOriginalFilename() == null || file.getOriginalFilename().isBlank()) {
+            throw new BadRequestException("Der Datei fehlt ein Dateiname.");
+        }
+
+        states.reserve(orderId, documentId);
+        boolean done = false;
+        try {
+            Optional<Long> existing = paperless.findDocumentIdByChecksum(md5(file));
+            Document result = existing.isPresent()
+                    ? states.linkExisting(orderId, documentId, existing.get())
+                    : states.attachTask(orderId, documentId, paperless.upload(file.getResource()));
+            done = true;
+            return result;
+        } finally {
+            if (!done) {
+                revertQuietly(orderId, documentId);
+            }
+        }
     }
 
-    public byte[] getFile(Long orderId, Long documentId) {
-        // TODO(Schritt 2/3)
-        throw new UnsupportedOperationException("Download ist noch nicht implementiert.");
+    // ------------------------------------------------------------------ files
+
+    public PaperlessFile getFile(Long orderId, Long documentId) {
+        return paperless.download(requireLinked(orderId, documentId));
     }
 
-    public byte[] getPreview(Long orderId, Long documentId) {
-        // TODO(Schritt 2/3)
-        throw new UnsupportedOperationException("Vorschau ist noch nicht implementiert.");
+    public PaperlessFile getPreview(Long orderId, Long documentId) {
+        return paperless.thumbnail(requireLinked(orderId, documentId));
     }
+
+    // ---------------------------------------------------------------- helpers
 
     private Document findActive(Long orderId, Long documentId) {
         return documentRepository.findActive(orderId, documentId)
                 .orElseThrow(() -> new NotFoundException("Dokument nicht gefunden."));
     }
 
-    private void requireOrder(Long orderId) {
-        if (!orderRepository.existsById(orderId)) {
-            throw new NotFoundException("Bestellung nicht gefunden.");
+    private long requireLinked(Long orderId, Long documentId) {
+        Long paperlessId = findActive(orderId, documentId).getPaperlessId();
+        if (paperlessId == null) {
+            throw new NotFoundException("Zu diesem Dokument ist keine Datei hinterlegt.");
+        }
+        return paperlessId;
+    }
+
+    private void requireExistingInPaperless(long paperlessId) {
+        if (!paperless.documentExists(paperlessId)) {
+            throw new BadRequestException("Das Dokument mit der ID " + paperlessId + " existiert in Paperless nicht.");
+        }
+    }
+
+    private static String md5(MultipartFile file) {
+        try (InputStream in = file.getInputStream()) {
+            return DigestUtils.md5DigestAsHex(in); // NOSONAR: MD5 is used for deduplication, not security
+        } catch (IOException e) {
+            throw new UncheckedIOException("Die hochgeladene Datei konnte nicht gelesen werden.", e);
+        }
+    }
+
+    /** A failing revert must never hide the original error. */
+    private void revertQuietly(Long orderId, Long documentId) {
+        try {
+            states.revertReservation(orderId, documentId);
+        } catch (RuntimeException e) {
+            log.error("Could not revert upload reservation of document {}/{}", orderId, documentId, e);
         }
     }
 }

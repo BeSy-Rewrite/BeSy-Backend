@@ -54,14 +54,45 @@ class PaperlessTaskInterpreterTest {
         assertThat(PaperlessTaskInterpreter.interpret(task(null, null, null))).isInstanceOf(Pending.class);
     }
 
-    /** Wording taken from the Paperless source, NOT verified against 2.19.2. */
+    // Real answers of Paperless 2.19.2
+    private static final String REAL_DUPLICATE = "Dokumentation_Labor_2-1.pdf: Not consuming Dokumentation_Labor_2-1.pdf: "
+            + "It is a duplicate of Dokumentation_Labor_2-1 (#56).";
+    private static final String REAL_INPUT_FILE_ERROR = "kaputt.pdf: Error occurred while consuming document kaputt.pdf: InputFileError: ";
+
     @Test
-    void failure_duplicateWithId_isDuplicateOf() {
-        String message = "doc.pdf: Not consuming doc.pdf: It is a duplicate of Bestellung A (#123)";
+    void failure_realDuplicate_isDuplicateOfExistingDocument() {
+        Outcome outcome = PaperlessTaskInterpreter.interpret(task("FAILURE", REAL_DUPLICATE, "56"));
 
-        Outcome outcome = PaperlessTaskInterpreter.interpret(task("FAILURE", message, null));
+        assertThat(outcome).isEqualTo(new DuplicateOf(56L, REAL_DUPLICATE));
+    }
 
-        assertThat(outcome).isEqualTo(new DuplicateOf(123L, message));
+    @Test
+    void failure_duplicateWithoutIdInText_usesRelatedDocument() {
+        Outcome outcome = PaperlessTaskInterpreter.interpret(task("FAILURE", "It is a duplicate", "56"));
+
+        assertThat(outcome).isEqualTo(new DuplicateOf(56L, "It is a duplicate"));
+    }
+
+    @Test
+    void failure_realInputFileError_isUnreadable() {
+        Outcome outcome = PaperlessTaskInterpreter.interpret(task("FAILURE", REAL_INPUT_FILE_ERROR, null));
+
+        assertThat(outcome).isEqualTo(new Failed(DocumentErrorCode.UNREADABLE,
+                "kaputt.pdf: Error occurred while consuming document kaputt.pdf: InputFileError:"));
+    }
+
+    /**
+     * Wording derived from ocrmypdf class names, NOT verified against a real
+     * encrypted PDF.
+     */
+    @Test
+    void failure_encryptedPdfError_isEncrypted() {
+        Outcome outcome = PaperlessTaskInterpreter
+                .interpret(task("FAILURE",
+                        "x.pdf: Error occurred while consuming document x.pdf: EncryptedPdfError: pw", null));
+
+        assertThat(outcome).isInstanceOfSatisfying(Failed.class,
+                failed -> assertThat(failed.errorCode()).isEqualTo(DocumentErrorCode.ENCRYPTED));
     }
 
     @Test

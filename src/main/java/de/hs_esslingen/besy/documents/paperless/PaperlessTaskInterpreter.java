@@ -11,8 +11,9 @@ import de.hs_esslingen.besy.documents.DocumentErrorCode;
  * Spring.
  *
  * <p>
- * Verified against Paperless 2.19.2: SUCCESS, STARTED, PENDING.
- * NOT verified: the duplicate wording of FAILURE results. Everything unknown
+ * Verified against Paperless 2.19.2: SUCCESS, STARTED, PENDING, FAILURE
+ * (duplicate, InputFileError).
+ * NOT verified: the wording of encrypted-PDF failures. Everything unknown
  * becomes
  * {@link DocumentErrorCode#UNKNOWN} with the raw text, so nothing is silently
  * swallowed.
@@ -77,12 +78,21 @@ public final class PaperlessTaskInterpreter {
             return new Outcome.Failed(DocumentErrorCode.UNKNOWN,
                     "Paperless hat die Verarbeitung ohne Fehlermeldung abgebrochen.");
         }
-        Long existing = firstGroupAsLong(DUPLICATE_OF, message);
-        if (existing != null) {
-            return new Outcome.DuplicateOf(existing, message);
-        }
         if (message.toLowerCase(Locale.ROOT).contains("duplicate")) {
-            return new Outcome.Failed(DocumentErrorCode.DUPLICATE, message);
+            Long existing = firstGroupAsLong(DUPLICATE_OF, message);
+            if (existing == null) {
+                existing = parseId(task.relatedDocument());
+            }
+            return existing != null
+                    ? new Outcome.DuplicateOf(existing, message)
+                    : new Outcome.Failed(DocumentErrorCode.DUPLICATE, message);
+        }
+        // ocrmypdf exception class names, as Paperless puts them into the result text
+        if (message.contains("InputFileError")) {
+            return new Outcome.Failed(DocumentErrorCode.UNREADABLE, message);
+        }
+        if (message.contains("EncryptedPdfError")) {
+            return new Outcome.Failed(DocumentErrorCode.ENCRYPTED, message);
         }
         return new Outcome.Failed(DocumentErrorCode.UNKNOWN, message);
     }
