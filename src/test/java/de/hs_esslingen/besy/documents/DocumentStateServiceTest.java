@@ -32,6 +32,8 @@ class DocumentStateServiceTest {
     private OrderRepository orderRepository;
     @Spy
     private DocumentMapper documentMapper = new DocumentMapperImpl();
+    @Mock
+    private DocumentEventPublisher events;
 
     @InjectMocks
     private DocumentStateService service;
@@ -280,5 +282,26 @@ class DocumentStateServiceTest {
         assertThat(doc.getResultMessage()).isEqualTo("InputFileError:");
         assertThat(doc.getPaperlessId()).isEqualTo(5L);
         assertThat(doc.getPaperlessTaskId()).isNull();
+    }
+
+    @Test
+    void reserve_publishesChange() {
+        Document doc = stubActive(document(DocumentState.NONE, null, null));
+        stubSave();
+
+        service.reserve(7L, 1L);
+
+        verify(events).changed(doc);
+    }
+
+    @Test
+    void delete_publishesDeletion_notChange() {
+        Document doc = stubActive(document(DocumentState.NONE, null, null));
+        stubSave();
+
+        service.delete(7L, 1L);
+
+        verify(events).deleted(doc);
+        verify(events, never()).changed(any(Document.class));
     }
 }

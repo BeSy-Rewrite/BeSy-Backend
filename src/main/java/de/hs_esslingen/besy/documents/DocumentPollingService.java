@@ -23,6 +23,7 @@ public class DocumentPollingService {
 
     private final DocumentRepository documentRepository;
     private final PaperlessProperties properties;
+    private final DocumentEventPublisher events; // neues drittes Feld, nach properties
 
     /** Locks the due documents and gives each a lease until the next cycle. */
     @Transactional
@@ -50,6 +51,7 @@ public class DocumentPollingService {
         }
         if (!failed.isEmpty()) {
             documentRepository.saveAllAndFlush(failed);
+            failed.forEach(events::changed);
         }
         return failed;
     }

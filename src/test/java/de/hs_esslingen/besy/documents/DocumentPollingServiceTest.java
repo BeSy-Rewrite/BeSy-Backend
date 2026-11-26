@@ -3,6 +3,7 @@ package de.hs_esslingen.besy.documents;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Duration;
@@ -23,6 +24,8 @@ class DocumentPollingServiceTest {
 
     @Mock
     private DocumentRepository documentRepository;
+    @Mock
+    private DocumentEventPublisher events;
 
     private PaperlessProperties properties;
     private DocumentPollingService service;
@@ -32,7 +35,7 @@ class DocumentPollingServiceTest {
         properties = new PaperlessProperties();
         properties.setPollInterval(Duration.ofSeconds(2));
         properties.setPollBatchSize(5);
-        service = new DocumentPollingService(documentRepository, properties);
+        service = new DocumentPollingService(documentRepository, properties, events);
     }
 
     private static Document processing(long id, Long paperlessId, String taskId) {
@@ -73,6 +76,7 @@ class DocumentPollingServiceTest {
         assertThat(slow.getResultMessage()).isEqualTo(DocumentPollingService.TIMEOUT_MESSAGE);
         assertThat(slow.getPaperlessTaskId()).isNull();
         assertThat(slow.getPaperlessId()).isEqualTo(5L);
+        verify(events).changed(slow);
     }
 
     @Test

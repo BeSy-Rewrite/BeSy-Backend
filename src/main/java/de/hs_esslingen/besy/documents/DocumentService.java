@@ -38,9 +38,7 @@ public class DocumentService {
 
     @Transactional(readOnly = true)
     public List<Document> getAllDocuments(Long orderId) {
-        if (!orderRepository.existsById(orderId)) {
-            throw new NotFoundException("Bestellung nicht gefunden.");
-        }
+        requireOrder(orderId);
         return documentRepository.findActiveByOrderId(orderId);
     }
 
@@ -161,6 +159,13 @@ public class DocumentService {
             states.revertReservation(orderId, documentId);
         } catch (RuntimeException e) {
             log.error("Could not revert upload reservation of document {}/{}", orderId, documentId, e);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public void requireOrder(Long orderId) {
+        if (!orderRepository.existsById(orderId)) {
+            throw new NotFoundException("Bestellung nicht gefunden.");
         }
     }
 }

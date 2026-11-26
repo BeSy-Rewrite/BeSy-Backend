@@ -27,6 +27,7 @@ public class DocumentStateService {
     private final DocumentRepository documentRepository;
     private final OrderRepository orderRepository;
     private final DocumentMapper documentMapper;
+    private final DocumentEventPublisher events;
 
     // ----------------------------------------------------- metadata and linking
 
@@ -49,7 +50,7 @@ public class DocumentStateService {
             document.setPaperlessId(linkedPaperlessId);
             applyLinked(document);
         }
-        return documentRepository.saveAndFlush(document);
+        return save(document);
     }
 
     /**
@@ -68,7 +69,7 @@ public class DocumentStateService {
             document.setPaperlessId(dto.getPaperlessId());
             applyLinked(document);
         }
-        return documentRepository.saveAndFlush(document);
+        return save(document);
     }
 
     /** Removes the link only. The Paperless document itself is never touched. */
@@ -79,14 +80,14 @@ public class DocumentStateService {
         document.setPaperlessId(null);
         document.setState(DocumentState.NONE);
         clearProcessing(document);
-        return documentRepository.saveAndFlush(document);
+        return save(document);
     }
 
     @Transactional
     public void delete(Long orderId, Long documentId) {
         Document document = findActive(orderId, documentId);
         document.setDeletedAt(now());
-        documentRepository.saveAndFlush(document);
+        events.deleted(documentRepository.saveAndFlush(document));
     }
 
     // ------------------------------------------------------------ upload flow
@@ -104,7 +105,7 @@ public class DocumentStateService {
         document.setPaperlessTaskId(null);
         document.setNextPollAt(null);
         document.setUploadStartedAt(now());
-        return documentRepository.saveAndFlush(document);
+        return save(document);
     }
 
     @Transactional
@@ -115,7 +116,7 @@ public class DocumentStateService {
         }
         document.setPaperlessTaskId(taskId);
         document.setNextPollAt(now().plus(FIRST_POLL_DELAY));
-        return documentRepository.saveAndFlush(document);
+        return save(document);
     }
 
     /**
@@ -127,7 +128,7 @@ public class DocumentStateService {
         Document document = findActive(orderId, documentId);
         document.setPaperlessId(paperlessId);
         applyLinked(document);
-        return documentRepository.saveAndFlush(document);
+        return save(document);
     }
 
     /**
@@ -141,7 +142,7 @@ public class DocumentStateService {
                 .ifPresent(d -> {
                     d.setState(d.getPaperlessId() != null ? DocumentState.COMPLETED : DocumentState.NONE);
                     clearProcessing(d);
-                    documentRepository.saveAndFlush(d);
+                    save(d);
                 });
     }
 
@@ -157,7 +158,7 @@ public class DocumentStateService {
                 .map(d -> {
                     d.setPaperlessId(paperlessId);
                     applyLinked(d);
-                    return documentRepository.saveAndFlush(d);
+                    return save(d);
                 });
     }
 
@@ -177,7 +178,7 @@ public class DocumentStateService {
                     d.setPaperlessTaskId(null);
                     d.setNextPollAt(null);
                     d.setUploadStartedAt(null);
-                    return documentRepository.saveAndFlush(d);
+                    return save(d);
                 });
     }
 
@@ -217,5 +218,11 @@ public class DocumentStateService {
 
     private static OffsetDateTime now() {
         return OffsetDateTime.now(ZoneOffset.UTC);
+    }
+
+    private Document save(Document document) {
+        Document saved = save(document);
+        events.changed(saved);
+        return saved;
     }
 }
