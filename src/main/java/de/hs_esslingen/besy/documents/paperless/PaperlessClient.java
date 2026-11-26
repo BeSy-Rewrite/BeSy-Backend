@@ -13,9 +13,13 @@ import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.ClientHttpRequestFactorySettings;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.BufferingClientHttpRequestFactory;
+import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
@@ -63,12 +67,17 @@ public class PaperlessClient {
         this.rest = rest;
     }
 
-    private static RestClient createRestClient(PaperlessProperties properties) {
+    static RestClient createRestClient(PaperlessProperties properties) {
         ClientHttpRequestFactorySettings settings = ClientHttpRequestFactorySettings.defaults()
                 .withConnectTimeout(properties.getConnectTimeout())
                 .withReadTimeout(properties.getReadTimeout());
+        ClientHttpRequestFactory factory = ClientHttpRequestFactoryBuilder.httpComponents().build(settings);
         return RestClient.builder()
-                .requestFactory(ClientHttpRequestFactoryBuilder.httpComponents().build(settings))
+                // Paperless (Django behind granian) cannot parse chunked multipart bodies:
+                // buffer the body
+                // so that the request is sent with a Content-Length instead of
+                // Transfer-Encoding: chunked.
+                .requestFactory(new BufferingClientHttpRequestFactory(factory))
                 .baseUrl(properties.getBaseUrl())
                 .defaultHeader(HttpHeaders.AUTHORIZATION, "Token " + properties.getToken())
                 .build();
@@ -86,7 +95,13 @@ public class PaperlessClient {
      */
     public String upload(Resource file) {
         MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
-        body.add("document", file);
+        HttpHeaders partHeaders = new HttpHeaders();
+        partHeaders.setContentType(MediaType.APPLICATION_PDF);
+        partHeaders.setContentDisposition(ContentDisposition.formData()
+                .name("document")
+                .filename(file.getFilename())
+                .build());
+        body.add("document", new HttpEntity<>(file, partHeaders));
         String response;
         try {
             response = rest.post()

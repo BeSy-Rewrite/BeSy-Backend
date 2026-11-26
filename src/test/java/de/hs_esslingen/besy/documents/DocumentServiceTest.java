@@ -15,10 +15,12 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 
@@ -66,6 +68,15 @@ class DocumentServiceTest {
         order.verify(paperless).upload(any());
         order.verify(states).attachTask(7L, 1L, "task-1");
         verify(states, never()).revertReservation(7L, 1L);
+
+        ArgumentCaptor<Resource> resource = ArgumentCaptor.forClass(Resource.class);
+        verify(paperless).upload(resource.capture());
+        assertThat(resource.getValue().getFilename()).isEqualTo("rechnung.pdf");
+        try {
+            assertThat(resource.getValue().getInputStream().readAllBytes()).isEqualTo("%PDF-1.4".getBytes());
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
     }
 
     @Test

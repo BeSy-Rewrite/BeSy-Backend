@@ -6,6 +6,7 @@ import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.DigestUtils;
@@ -91,7 +92,7 @@ public class DocumentService {
             Optional<Long> existing = paperless.findDocumentIdByChecksum(md5(file));
             Document result = existing.isPresent()
                     ? states.linkExisting(orderId, documentId, existing.get())
-                    : states.attachTask(orderId, documentId, paperless.upload(file.getResource()));
+                    : states.attachTask(orderId, documentId, paperless.upload(namedResource(file)));
             done = true;
             return result;
         } finally {
@@ -135,6 +136,20 @@ public class DocumentService {
     private static String md5(MultipartFile file) {
         try (InputStream in = file.getInputStream()) {
             return DigestUtils.md5DigestAsHex(in); // NOSONAR: MD5 is used for deduplication, not security
+        } catch (IOException e) {
+            throw new UncheckedIOException("Die hochgeladene Datei konnte nicht gelesen werden.", e);
+        }
+    }
+
+    private static ByteArrayResource namedResource(MultipartFile file) {
+        try {
+            byte[] content = file.getBytes();
+            return new ByteArrayResource(content) {
+                @Override
+                public String getFilename() {
+                    return file.getOriginalFilename();
+                }
+            };
         } catch (IOException e) {
             throw new UncheckedIOException("Die hochgeladene Datei konnte nicht gelesen werden.", e);
         }

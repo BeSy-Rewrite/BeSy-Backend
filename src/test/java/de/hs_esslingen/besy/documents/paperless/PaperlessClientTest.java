@@ -86,6 +86,7 @@ class PaperlessClientTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.MULTIPART_FORM_DATA))
                 .andExpect(content().string(containsString("name=\"document\"")))
                 .andExpect(content().string(containsString("filename=\"rechnung.pdf\"")))
+                .andExpect(content().string(containsString("Content-Type: application/pdf")))
                 .andRespond(withSuccess("\"" + TASK_ID + "\"", MediaType.APPLICATION_JSON));
 
         assertThat(client.upload(file("rechnung.pdf"))).isEqualTo(TASK_ID);
