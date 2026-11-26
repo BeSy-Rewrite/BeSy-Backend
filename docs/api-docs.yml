@@ -1411,6 +1411,382 @@ paths:
           description: Bestellung nicht gefunden.
         "500":
           description: Interner Serverfehler.
+  /api/v1/orders/{orderId}/documents/{documentId}/file:
+    get:
+      tags:
+        - document-controller
+      operationId: getFile
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "401":
+          description: Unauthorized
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "404":
+          description: Not Found
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "200":
+          description: OK
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+    put:
+      tags:
+        - document-controller
+      operationId: uploadFile
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              required:
+                - file
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "401":
+          description: Unauthorized
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "404":
+          description: Not Found
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "200":
+          description: OK
+          content:
+            "*/*":
+              schema:
+                $ref: "#/components/schemas/DocumentResponseDTO"
+    delete:
+      tags:
+        - document-controller
+      operationId: unlinkFile
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "401":
+          description: Unauthorized
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "404":
+          description: Not Found
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "200":
+          description: OK
+          content:
+            "*/*":
+              schema:
+                $ref: "#/components/schemas/DocumentResponseDTO"
+  /api/v1/orders/{orderId}/documents:
+    get:
+      tags:
+        - document-controller
+      operationId: getAllDocuments
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "401":
+          description: Unauthorized
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "404":
+          description: Not Found
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "200":
+          description: OK
+          content:
+            "*/*":
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DocumentResponseDTO"
+    post:
+      tags:
+        - document-controller
+      operationId: createDocument
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentRequestDTO"
+        required: true
+      responses:
+        "401":
+          description: Unauthorized
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "404":
+          description: Not Found
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "200":
+          description: OK
+          content:
+            "*/*":
+              schema:
+                $ref: "#/components/schemas/DocumentResponseDTO"
+  /api/v1/orders/{orderId}/documents/{documentId}:
+    get:
+      tags:
+        - document-controller
+      operationId: getDocumentById
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "401":
+          description: Unauthorized
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "404":
+          description: Not Found
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "200":
+          description: OK
+          content:
+            "*/*":
+              schema:
+                $ref: "#/components/schemas/DocumentResponseDTO"
+    delete:
+      tags:
+        - document-controller
+      operationId: deleteDocument
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "401":
+          description: Unauthorized
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "404":
+          description: Not Found
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "200":
+          description: OK
+    patch:
+      tags:
+        - document-controller
+      operationId: updateDocument
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentUpdateDTO"
+        required: true
+      responses:
+        "401":
+          description: Unauthorized
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "404":
+          description: Not Found
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "200":
+          description: OK
+          content:
+            "*/*":
+              schema:
+                $ref: "#/components/schemas/DocumentResponseDTO"
+  /api/v1/orders/{orderId}/documents/{documentId}/preview:
+    get:
+      tags:
+        - document-controller
+      operationId: getPreview
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "401":
+          description: Unauthorized
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "404":
+          description: Not Found
+          content:
+            "*/*":
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+        "200":
+          description: OK
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+
 components:
   schemas:
     PersonRequestDTO:
@@ -2158,3 +2534,77 @@ components:
         - id
         - preference_type
         - preferences
+
+    DocumentResponseDTO:
+      required:
+        - comment
+        - createdAt
+        - id
+        - orderId
+        - state
+        - version
+      type: object
+      properties:
+        orderId:
+          type: integer
+          format: int64
+        id:
+          type: integer
+          format: int64
+        documentDate:
+          type: string
+          format: date
+        comment:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        paperlessId:
+          type: integer
+          format: int64
+        state:
+          type: string
+          enum:
+            - NONE
+            - PROCESSING
+            - COMPLETED
+            - FAILED
+        errorCode:
+          type: string
+          enum:
+            - DUPLICATE
+            - ENCRYPTED
+            - UNSUPPORTED_TYPE
+            - UNREADABLE
+            - TIMEOUT
+            - UPLOAD_INTERRUPTED
+            - UNKNOWN
+        resultMessage:
+          type: string
+        version:
+          type: integer
+          format: int64
+    DocumentRequestDTO:
+      required:
+        - comment
+      type: object
+      properties:
+        documentDate:
+          type: string
+          format: date
+        comment:
+          type: string
+        paperlessId:
+          type: integer
+          format: int64
+    DocumentUpdateDTO:
+      type: object
+      properties:
+        documentDate:
+          type: string
+          format: date
+        comment:
+          type: string
+        paperlessId:
+          type: integer
+          format: int64
