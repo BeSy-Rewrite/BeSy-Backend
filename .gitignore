@@ -43,3 +43,5 @@ build/
 /init-database.sh/
 /.mysql/dump_besy_v.1.3.sql
 /.mysql/dump_besy_v.1.4.sql
+
+*flatten.sh
