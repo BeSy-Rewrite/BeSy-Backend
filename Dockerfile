@@ -11,7 +11,7 @@ RUN mvn clean package -DskipTests
 
 
 # Stage 2: Production
-FROM eclipse-temurin:17
+FROM eclipse-temurin:25
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
 EXPOSE 8080

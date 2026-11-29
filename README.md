@@ -22,14 +22,16 @@ Backend des Bestellsystems (BeSy) der Fakultät Informationstechnik der Hochschu
 
 ## Umgebungsvariablen
 
-| Variable | Beschreibung |
-|---|---|
-| `SPRING_DATASOURCE_URL` | JDBC-URL zur PostgreSQL-Datenbank (z. B. `jdbc:postgresql://localhost:5432/besy`) |
-| `POSTGRES_USERNAME` | Datenbankbenutzername |
-| `POSTGRES_PASSWORD` | Datenbankpasswort |
-| `POSTGRES_DATABASE` | Name der Datenbank |
-| `PGA_EMAIL` | Admin-E-Mail für pgAdmin |
-| `PGA_PASSWORD` | Admin-Passwort für pgAdmin |
+| Variable                 | Beschreibung                                                                      |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| `SPRING_DATASOURCE_URL`  | JDBC-URL zur PostgreSQL-Datenbank (z. B. `jdbc:postgresql://localhost:5432/besy`) |
+| `POSTGRES_USERNAME`      | Datenbankbenutzername                                                             |
+| `POSTGRES_PASSWORD`      | Datenbankpasswort                                                                 |
+| `POSTGRES_DATABASE`      | Name der Datenbank                                                                |
+| `PGA_EMAIL`              | Admin-E-Mail für pgAdmin                                                          |
+| `PGA_PASSWORD`           | Admin-Passwort für pgAdmin                                                        |
+| `PAPERLESS_API_BASE_URL` | Base-Domain des zu verwendenden Paperless ngx Servers                             |
+| `PAPERLESS_API_TOKEN`    | API Token für den entsprechenden Server                                           |
 
 ---
 
@@ -107,9 +109,10 @@ package, not reflection. Re-run the two diagnostic test classes above
 after any PDFBox version bump, before assuming this still works.
 
 ## License
+
 This project's source code is licensed under GPLv3 (see LICENSE).
 
-Bundled fonts (Noto Sans) are licensed separately under the 
-SIL Open Font License 1.1 (see `src/*/resources/fonts/OFL.txt`) and are NOT covered 
+Bundled fonts (Noto Sans) are licensed separately under the
+SIL Open Font License 1.1 (see `src/*/resources/fonts/OFL.txt`) and are NOT covered
 by the GPLv3 license.
 Source: https://fonts.google.com/noto
