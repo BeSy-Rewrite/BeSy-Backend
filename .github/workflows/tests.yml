@@ -21,5 +21,10 @@ jobs:
           java-version: 25
           cache: maven
 
+      - name: Check Docker
+        run: |
+          docker version
+          docker info
+
       - name: Run tests
         run: mvn -B clean test
