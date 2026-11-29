@@ -272,7 +272,8 @@ public class OrderController {
             return ResponseEntity.noContent().build();
         if (!orderService.isOrderStatusEqual(orderId, OrderStatus.IN_PROGRESS))
             throw new BadRequestException("Bestellstatus befindet sich nicht in Bearbeitung!");
-        return itemService.deleteItemOfOrder(orderId, itemId);
+        itemService.deleteItemOfOrder(orderId, itemId);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("{order-id}/quotations")
