@@ -89,14 +89,16 @@ public class PaperlessClient {
      * Uploads the file. Paperless answers with the UUID of the consume task; the
      * document itself exists only after the task succeeded.
      *
-     * @param file resource with a filename (e.g.
-     *             {@code MultipartFile#getResource()})
+     * @param file        resource with a filename (e.g.
+     *                    {@code MultipartFile#getResource()})
+     * @param contentType the content type of the file, or null to use the default
+     *                    (application/octet-stream)
      * @return task UUID
      */
-    public String upload(Resource file) {
+    public String upload(Resource file, MediaType contentType) {
         MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
         HttpHeaders partHeaders = new HttpHeaders();
-        partHeaders.setContentType(MediaType.APPLICATION_PDF);
+        partHeaders.setContentType(contentType != null ? contentType : MediaType.APPLICATION_OCTET_STREAM);
         partHeaders.setContentDisposition(ContentDisposition.formData()
                 .name("document")
                 .filename(file.getFilename())

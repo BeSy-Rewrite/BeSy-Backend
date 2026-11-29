@@ -7,6 +7,7 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum DocumentErrorCode {
     DUPLICATE,
+    DUPLICATE_IN_TRASH,
     ENCRYPTED,
     UNSUPPORTED_TYPE,
     UNREADABLE,

@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.InvalidMediaTypeException;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.DigestUtils;
@@ -90,7 +92,8 @@ public class DocumentService {
             Optional<Long> existing = paperless.findDocumentIdByChecksum(md5(file));
             Document result = existing.isPresent()
                     ? states.linkExisting(orderId, documentId, existing.get())
-                    : states.attachTask(orderId, documentId, paperless.upload(namedResource(file)));
+                    : states.attachTask(orderId, documentId,
+                            paperless.upload(file.getResource(), contentTypeOf(file)));
             done = true;
             return result;
         } finally {
@@ -166,6 +169,18 @@ public class DocumentService {
     public void requireOrder(Long orderId) {
         if (!orderRepository.existsById(orderId)) {
             throw new NotFoundException("Bestellung nicht gefunden.");
+        }
+    }
+
+    private static MediaType contentTypeOf(MultipartFile file) {
+        String type = file.getContentType();
+        if (type == null) {
+            return MediaType.APPLICATION_OCTET_STREAM;
+        }
+        try {
+            return MediaType.parseMediaType(type);
+        } catch (InvalidMediaTypeException _) {
+            return MediaType.APPLICATION_OCTET_STREAM;
         }
     }
 }

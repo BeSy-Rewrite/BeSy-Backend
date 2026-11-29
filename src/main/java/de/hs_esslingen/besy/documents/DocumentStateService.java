@@ -221,7 +221,7 @@ public class DocumentStateService {
     }
 
     private Document save(Document document) {
-        Document saved = save(document);
+        Document saved = documentRepository.saveAndFlush(document);
         events.changed(saved);
         return saved;
     }

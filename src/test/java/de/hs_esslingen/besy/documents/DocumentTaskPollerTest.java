@@ -94,7 +94,21 @@ class DocumentTaskPollerTest {
     }
 
     @Test
-    void duplicate_ofTrashedDocument_failsAsDuplicate() {
+    void duplicate_ofTrashedDocument_failsAsDuplicateInTrash() {
+        String real = "luna.pdf: Not consuming luna.pdf: It is a duplicate of luna (#71). "
+                + "Note: existing document is in the trash.";
+        due(T1);
+        task(T1, "FAILURE", real, "71");
+        when(paperless.documentExists(71L)).thenReturn(false);
+
+        poller.poll();
+
+        verify(states).fail(eq(7L), eq(1L), eq("task-1"), eq(DocumentErrorCode.DUPLICATE_IN_TRASH), eq(real));
+        verify(states, never()).complete(anyLong(), anyLong(), anyString(), anyLong());
+    }
+
+    @Test
+    void duplicate_ofUnreachableDocumentWithoutTrashNote_failsAsPlainDuplicate() {
         due(T1);
         task(T1, "FAILURE", "Not consuming a.pdf: It is a duplicate of a (#56).", "56");
         when(paperless.documentExists(56L)).thenReturn(false);
@@ -102,7 +116,6 @@ class DocumentTaskPollerTest {
         poller.poll();
 
         verify(states).fail(eq(7L), eq(1L), eq("task-1"), eq(DocumentErrorCode.DUPLICATE), anyString());
-        verify(states, never()).complete(anyLong(), anyLong(), anyString(), anyLong());
     }
 
     @Test

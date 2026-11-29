@@ -89,7 +89,7 @@ class PaperlessClientTest {
                 .andExpect(content().string(containsString("Content-Type: application/pdf")))
                 .andRespond(withSuccess("\"" + TASK_ID + "\"", MediaType.APPLICATION_JSON));
 
-        assertThat(client.upload(file("rechnung.pdf"))).isEqualTo(TASK_ID);
+        assertThat(client.upload(file("rechnung.pdf"), MediaType.APPLICATION_PDF)).isEqualTo(TASK_ID);
     }
 
     @Test
@@ -99,7 +99,7 @@ class PaperlessClientTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .body("{\"document\":[\"File type application/vnd.microsoft.portable-executable not supported\"]}"));
 
-        assertThatThrownBy(() -> client.upload(file("exe.pdf")))
+        assertThatThrownBy(() -> client.upload(file("exe.pdf"), MediaType.APPLICATION_OCTET_STREAM))
                 .isInstanceOfSatisfying(PaperlessRejectedException.class, e -> {
                     assertThat(e.getErrorCode()).isEqualTo(DocumentErrorCode.UNSUPPORTED_TYPE);
                     assertThat(e.getMessage())
@@ -114,7 +114,7 @@ class PaperlessClientTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .body("{\"document\":[\"The submitted file is empty.\"]}"));
 
-        assertThatThrownBy(() -> client.upload(file("empty.pdf")))
+        assertThatThrownBy(() -> client.upload(file("empty.pdf"), MediaType.APPLICATION_OCTET_STREAM))
                 .isInstanceOfSatisfying(PaperlessRejectedException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(DocumentErrorCode.UNKNOWN));
     }
@@ -123,7 +123,8 @@ class PaperlessClientTest {
     void upload_serverError_isUnavailable() {
         server.expect(requestTo(BASE + "/api/documents/post_document/")).andRespond(withServerError());
 
-        assertThatThrownBy(() -> client.upload(file("a.pdf"))).isInstanceOf(PaperlessUnavailableException.class);
+        assertThatThrownBy(() -> client.upload(file("a.pdf"), MediaType.APPLICATION_OCTET_STREAM))
+                .isInstanceOf(PaperlessUnavailableException.class);
     }
 
     @Test
@@ -131,7 +132,8 @@ class PaperlessClientTest {
         server.expect(requestTo(BASE + "/api/documents/post_document/"))
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
 
-        assertThatThrownBy(() -> client.upload(file("a.pdf"))).isInstanceOf(PaperlessUnavailableException.class);
+        assertThatThrownBy(() -> client.upload(file("a.pdf"), MediaType.APPLICATION_PDF))
+                .isInstanceOf(PaperlessUnavailableException.class);
     }
 
     @Test
@@ -139,7 +141,8 @@ class PaperlessClientTest {
         server.expect(requestTo(BASE + "/api/documents/post_document/"))
                 .andRespond(withException(new IOException("Connection refused")));
 
-        assertThatThrownBy(() -> client.upload(file("a.pdf"))).isInstanceOf(PaperlessUnavailableException.class);
+        assertThatThrownBy(() -> client.upload(file("a.pdf"), MediaType.APPLICATION_PDF))
+                .isInstanceOf(PaperlessUnavailableException.class);
     }
 
     @Test
@@ -147,7 +150,17 @@ class PaperlessClientTest {
         server.expect(requestTo(BASE + "/api/documents/post_document/"))
                 .andRespond(withSuccess("\"not-a-uuid\"", MediaType.APPLICATION_JSON));
 
-        assertThatThrownBy(() -> client.upload(file("a.pdf"))).isInstanceOf(PaperlessUnavailableException.class);
+        assertThatThrownBy(() -> client.upload(file("a.pdf"), MediaType.APPLICATION_PDF))
+                .isInstanceOf(PaperlessUnavailableException.class);
+    }
+
+    @Test
+    void upload_forwardsTheGivenContentTypeOfThePart() {
+        server.expect(requestTo(BASE + "/api/documents/post_document/"))
+                .andExpect(content().string(containsString("Content-Type: image/png")))
+                .andRespond(withSuccess("\"" + TASK_ID + "\"", MediaType.APPLICATION_JSON));
+
+        assertThat(client.upload(file("foto.png"), MediaType.IMAGE_PNG)).isEqualTo(TASK_ID);
     }
 
     // ------------------------------------------------------------------- tasks

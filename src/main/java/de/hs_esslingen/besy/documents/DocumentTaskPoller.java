@@ -1,6 +1,7 @@
 package de.hs_esslingen.besy.documents;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -82,8 +83,13 @@ public class DocumentTaskPoller {
     private void resolveDuplicate(PollTarget t, Outcome.DuplicateOf duplicate) {
         if (paperless.documentExists(duplicate.existingDocumentId())) {
             states.complete(t.orderId(), t.documentId(), t.taskId(), duplicate.existingDocumentId());
-        } else {
-            states.fail(t.orderId(), t.documentId(), t.taskId(), DocumentErrorCode.DUPLICATE, duplicate.message());
+            return;
         }
+        // Paperless appends "Note: existing document is in the trash." (verified on
+        // 2.19.2)
+        DocumentErrorCode code = duplicate.message().toLowerCase(Locale.ROOT).contains("in the trash")
+                ? DocumentErrorCode.DUPLICATE_IN_TRASH
+                : DocumentErrorCode.DUPLICATE;
+        states.fail(t.orderId(), t.documentId(), t.taskId(), code, duplicate.message());
     }
 }

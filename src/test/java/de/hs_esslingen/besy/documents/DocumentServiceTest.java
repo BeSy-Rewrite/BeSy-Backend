@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -57,7 +58,7 @@ class DocumentServiceTest {
     void upload_newFile_reservesThenUploadsThenAttachesTask() {
         Document attached = new Document();
         when(paperless.findDocumentIdByChecksum(anyString())).thenReturn(Optional.empty());
-        when(paperless.upload(any())).thenReturn("task-1");
+        when(paperless.upload(any(), any())).thenReturn("task-1");
         when(states.attachTask(7L, 1L, "task-1")).thenReturn(attached);
 
         assertThat(service.uploadFile(7L, 1L, pdf())).isSameAs(attached);
@@ -65,12 +66,13 @@ class DocumentServiceTest {
         InOrder order = inOrder(states, paperless);
         order.verify(states).reserve(7L, 1L);
         order.verify(paperless).findDocumentIdByChecksum(anyString());
-        order.verify(paperless).upload(any());
+        order.verify(paperless).upload(any(), any());
         order.verify(states).attachTask(7L, 1L, "task-1");
         verify(states, never()).revertReservation(7L, 1L);
 
         ArgumentCaptor<Resource> resource = ArgumentCaptor.forClass(Resource.class);
-        verify(paperless).upload(resource.capture());
+        verify(paperless).upload(resource.capture(), any());
+        verify(paperless).upload(any(), eq(MediaType.APPLICATION_PDF));
         assertThat(resource.getValue().getFilename()).isEqualTo("rechnung.pdf");
         try {
             assertThat(resource.getValue().getInputStream().readAllBytes()).isEqualTo("%PDF-1.4".getBytes());
@@ -87,14 +89,14 @@ class DocumentServiceTest {
 
         assertThat(service.uploadFile(7L, 1L, pdf())).isSameAs(linked);
 
-        verify(paperless, never()).upload(any());
+        verify(paperless, never()).upload(any(), any());
         verify(states, never()).revertReservation(7L, 1L);
     }
 
     @Test
     void upload_rejectedByPaperless_revertsReservationAndRethrows() {
         when(paperless.findDocumentIdByChecksum(anyString())).thenReturn(Optional.empty());
-        when(paperless.upload(any()))
+        when(paperless.upload(any(), any()))
                 .thenThrow(new PaperlessRejectedException(DocumentErrorCode.UNSUPPORTED_TYPE, "not supported"));
 
         assertThatThrownBy(() -> service.uploadFile(7L, 1L, pdf()))

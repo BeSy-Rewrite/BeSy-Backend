@@ -11,6 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.MediaType;
 
 import com.sun.net.httpserver.HttpServer;
 
@@ -62,7 +63,7 @@ class PaperlessClientTransportTest {
             public String getFilename() {
                 return "luna.pdf";
             }
-        });
+        }, MediaType.APPLICATION_PDF);
 
         assertThat(taskId).isEqualTo(TASK_ID);
         assertThat(transferEncoding.get()).isNull();

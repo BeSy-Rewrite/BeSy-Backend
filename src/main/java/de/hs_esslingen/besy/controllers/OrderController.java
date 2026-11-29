@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.apache.hc.core5.http.ParseException;
 import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.data.domain.Page;
@@ -29,32 +28,25 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
 import de.hs_esslingen.besy.dtos.request.ApprovalRequestDTO;
-import de.hs_esslingen.besy.dtos.request.InvoiceRequestDTO;
 import de.hs_esslingen.besy.dtos.request.ItemRequestDTO;
 import de.hs_esslingen.besy.dtos.request.OrderRequestDTO;
 import de.hs_esslingen.besy.dtos.request.QuotationRequestDTO;
 import de.hs_esslingen.besy.dtos.response.ApprovalResponseDTO;
-import de.hs_esslingen.besy.dtos.response.InvoiceResponseDTO;
 import de.hs_esslingen.besy.dtos.response.ItemResponseDTO;
 import de.hs_esslingen.besy.dtos.response.OrderResponseDTO;
 import de.hs_esslingen.besy.dtos.response.OrderStatusHistoryResponseDTO;
 import de.hs_esslingen.besy.dtos.response.QuotationResponseDTO;
 import de.hs_esslingen.besy.enums.OrderStatus;
 import de.hs_esslingen.besy.exceptions.BadRequestException;
-import de.hs_esslingen.besy.exceptions.EntityAlreadyExistsException;
 import de.hs_esslingen.besy.exceptions.NotFoundException;
 import de.hs_esslingen.besy.mappers.response.OrderResponseMapper;
 import de.hs_esslingen.besy.models.Order;
 import de.hs_esslingen.besy.pdf.OrderPDFService;
 import de.hs_esslingen.besy.services.ApprovalService;
-import de.hs_esslingen.besy.services.CostCenterService;
-import de.hs_esslingen.besy.services.InvoiceService;
 import de.hs_esslingen.besy.services.ItemService;
 import de.hs_esslingen.besy.services.OrderService;
-import de.hs_esslingen.besy.services.PaperlessService;
 import de.hs_esslingen.besy.services.QuotationService;
 import lombok.AllArgsConstructor;
 
@@ -66,10 +58,7 @@ public class OrderController {
     private final ItemService itemService;
     private final QuotationService quotationService;
     private final OrderPDFService orderPDFService;
-    private final PaperlessService paperlessService;
-    private final InvoiceService invoiceService;
     private final ApprovalService approvalService;
-    private final CostCenterService costCenterService;
     private final OrderResponseMapper orderResponseMapper;
 
     @GetMapping
@@ -220,38 +209,6 @@ public class OrderController {
         return itemService.deleteItemOfOrder(orderId, itemId);
     }
 
-    @GetMapping("{order-id}/invoices")
-    public ResponseEntity<List<InvoiceResponseDTO>> getInvoicesOfOrder(@PathVariable("order-id") Long orderId) {
-        if (!orderService.existsOrderById(orderId))
-            throw new NotFoundException("Bestellung nicht gefunden.");
-        return invoiceService.getAllInvoices(orderId);
-    }
-
-    @PostMapping("{order-id}/invoices")
-    public ResponseEntity<InvoiceResponseDTO> createInvoice(
-            @PathVariable("order-id") Long orderId,
-            @RequestBody InvoiceRequestDTO dto) {
-        if (!orderService.existsOrderById(orderId))
-            throw new NotFoundException("Bestellung nicht gefunden.");
-        if (invoiceService.existsInvoiceById(dto.getId()))
-            throw new EntityAlreadyExistsException("Rechnung existiert bereits.");
-        if (!costCenterService.existsById(dto.getCostCenterId()))
-            throw new NotFoundException("Kostenstelle nicht gefunden.");
-        return this.invoiceService.createInvoice(dto, orderId);
-    }
-
-    @DeleteMapping("{order-id}/invoices/{invoice-id}")
-    public ResponseEntity<String> deleteInvoice(
-            @PathVariable("order-id") Long orderId,
-            @PathVariable("invoice-id") String invoiceId) {
-        if (!orderService.existsOrderById(orderId))
-            throw new NotFoundException("Bestellung nicht gefunden.");
-        if (!invoiceService.existsInvoiceById(invoiceId))
-            return ResponseEntity.noContent().build();
-        this.invoiceService.deleteInvoice(invoiceId);
-        return ResponseEntity.noContent().build();
-    }
-
     @GetMapping("{order-id}/quotations")
     public ResponseEntity<List<QuotationResponseDTO>> getQuotationsOfOrder(@PathVariable("order-id") Long id) {
         if (!orderService.existsOrderById(id))
@@ -281,30 +238,6 @@ public class OrderController {
         if (!orderService.isOrderStatusEqual(id, OrderStatus.IN_PROGRESS))
             throw new BadRequestException("Bestellstatus befindet sich nicht in Bearbeitung!");
         return quotationService.createQuotation(id, dtos);
-    }
-
-    @GetMapping("invoice/{invoice-id}/document")
-    public ResponseEntity<byte[]> getPdfOfInvoice(@PathVariable("invoice-id") String invoiceId) throws IOException {
-        if (!invoiceService.existsInvoiceById(invoiceId))
-            throw new NotFoundException("Rechnung nicht gefunden.");
-        return paperlessService.getPdfOfInvoice(invoiceId);
-    }
-
-    @PostMapping("invoice/{invoice-id}/document")
-    public ResponseEntity<InvoiceResponseDTO> createInvoiceOfOrder(
-            @RequestParam("file") MultipartFile file,
-            @PathVariable("invoice-id") String invoiceId) throws IOException, ParseException {
-        if (!invoiceService.existsInvoiceById(invoiceId))
-            throw new NotFoundException("Rechnung nicht gefunden.");
-        return paperlessService.uploadPdfToPaperless(file, invoiceId);
-    }
-
-    @GetMapping("invoice/{invoice-id}/document/preview")
-    public ResponseEntity<byte[]> getPreviewOfPdfOfInvoice(@PathVariable("invoice-id") String invoiceId)
-            throws IOException {
-        if (!invoiceService.existsInvoiceById(invoiceId))
-            throw new NotFoundException("Rechnung nicht gefunden.");
-        return paperlessService.getPreviewOfPdfOfInvoice(invoiceId);
     }
 
     @GetMapping("{order-id}/approvals")

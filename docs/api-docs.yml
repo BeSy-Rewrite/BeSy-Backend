@@ -529,6 +529,11 @@ paths:
             type: integer
             format: int32
             example: 200
+        - name: searchTerm
+          in: query
+          required: false
+          schema:
+            type: string
       responses:
         "200":
           description: OK
@@ -809,153 +814,6 @@ paths:
           description: "Bestellstatus befindet sich nicht in Bearbeitung (`IN_PROGRESS`)!"
         "404":
           description: Bestellung nicht gefunden. Vergleichsartikel nicht gefunden.
-        "500":
-          description: Interner Serverfehler.
-
-  /orders/{order-id}/invoices:
-    get:
-      tags:
-        - Orders
-      operationId: getInvoicesOfOrder
-      parameters:
-        - name: order-id
-          in: path
-          required: true
-          description: ID der Bestellung
-          schema:
-            type: integer
-            format: int64
-      responses:
-        "200":
-          description: Liste der zugehörigen Rechnungen
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/InvoiceResponseDTO"
-        "404":
-          description: Bestellung nicht gefunden.
-
-    post:
-      operationId: createInvoice
-      tags:
-        - Orders
-      parameters:
-        - name: order-id
-          in: path
-          required: true
-          description: ID der Bestellung
-          schema:
-            type: integer
-            format: int64
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/InvoiceRequestDTO"
-      responses:
-        "200":
-          description: Rechnung erfolgreich erstellt
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/InvoiceResponseDTO"
-        "400":
-          description: Ungültige Anfrage (z.B. falscher Bestellstatus).
-        "404":
-          description: Bestellung oder Kostenstelle nicht gefunden.
-        "409":
-          description: Rechnung existiert bereits.
-        "500":
-          description: Interner Serverfehler.
-
-  /orders/invoice/{invoice-id}/document:
-    get:
-      tags:
-        - Orders
-      operationId: getInvoiceDocument
-      description: Gibt das vollständige PDF-Dokument zur angegebenen Rechnung zurück.
-      parameters:
-        - name: invoice-id
-          in: path
-          required: true
-          schema:
-            type: string
-          description: ID der Rechnung, für die das PDF heruntergeladen wird.
-      responses:
-        "200":
-          description: PDF erfolgreich zurückgegeben
-          content:
-            application/pdf:
-              schema:
-                type: string
-                format: binary
-        "404":
-          description: Rechnung nicht gefunden.
-        "500":
-          description: Interner Serverfehler.
-    post:
-      tags:
-        - Orders
-      description: >
-        Lädt eine PDF-Datei hoch und verknüpft sie nach der Verarbeitung mit der angegebenen Rechnung. Jede Rechnung kann ausschließlich mit einem PDF-Dokument verküpft werden.
-      operationId: uploadInvoiceDocument
-      parameters:
-        - name: invoice-id
-          in: path
-          required: true
-          description: Die ID der Rechnung, mit der das Dokument verknüpft werden soll
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              properties:
-                file:
-                  type: string
-                  format: binary
-                  description: Die hochzuladende PDF-Datei
-      responses:
-        "200":
-          description: Dokument erfolgreich hochgeladen und mit der Rechnung verknüpft
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/InvoiceResponseDTO"
-        "400":
-          description: Diese Rechnung besitzt bereits ein verknüpftes Dokument mit der id `paperless_id`.
-        "404":
-          description: Rechnung nicht gefunden.
-        "500":
-          description: Fehler beim Hochladen des Dokumentes. Interner Serverfehler.
-  /orders/invoice/{invoice-id}/document/preview:
-    get:
-      tags:
-        - Orders
-      operationId: getInvoiceDocumentPreview
-      description: Gibt eine Vorschau des PDF-Dokuments als IMG-Datei zur angegebenen Rechnung zurück.
-      parameters:
-        - name: invoice-id
-          in: path
-          required: true
-          schema:
-            type: string
-          description: ID der Rechnung, für die die PDF-Vorschau abgerufen wird.
-      responses:
-        "200":
-          description: PDF-Vorschau erfolgreich zurückgegeben
-          content:
-            application/pdf:
-              schema:
-                type: string
-                format: binary
-        "404":
-          description: Rechnung nicht gefunden.
         "500":
           description: Interner Serverfehler.
 
@@ -2176,28 +2034,6 @@ components:
         company_city:
           type: string
           example: 71546 Aspach
-    InvoiceResponseDTO:
-      type: object
-      properties:
-        id:
-          type: string
-        cost_center_id:
-          type: string
-        order_id:
-          type: integer
-          format: int64
-        price:
-          type: number
-        date:
-          type: string
-          format: date
-        comment:
-          type: string
-        created_date:
-          type: string
-          format: date-time
-        paperless_id:
-          type: number
     AddressRequestDTO:
       type: object
       required:
@@ -2470,42 +2306,6 @@ components:
           type: string
         path:
           type: string
-
-    InvoiceRequestDTO:
-      type: object
-      description: Datenübertragungsobjekt zur Erstellung einer Rechnung
-      properties:
-        id:
-          type: string
-          description: ID der Rechnung
-        cost_center_id:
-          type: string
-          description: ID der zugehörigen Kostenstelle
-        order_id:
-          type: integer
-          format: int64
-          description: Referenz auf die zugehörige Bestellung
-        price:
-          type: number
-          format: double
-          description: Rechnungsbetrag
-        date:
-          type: string
-          format: date
-          description: Rechnungsdatum
-        comment:
-          type: string
-          description: Kommentar zur Rechnung
-        paperless_id:
-          type: integer
-          format: int64
-          description: Referenz auf ein Dokument im papierlosen System
-      required:
-        - id
-        - cost_center_id
-        - order_id
-        - price
-        - date
 
     UserPreferencesRequestDTO:
       type: object
