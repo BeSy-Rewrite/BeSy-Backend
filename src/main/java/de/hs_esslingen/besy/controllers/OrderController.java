@@ -8,18 +8,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.apache.hc.core5.http.HttpEntity;
-import org.apache.hc.core5.http.ParseException;
-import org.apache.hc.core5.http.io.entity.EntityUtils;
 import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -34,36 +28,28 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
 import de.hs_esslingen.besy.dtos.request.ApprovalRequestDTO;
-import de.hs_esslingen.besy.dtos.request.InvoiceRequestDTO;
 import de.hs_esslingen.besy.dtos.request.ItemRequestDTO;
 import de.hs_esslingen.besy.dtos.request.OrderBaseDTO;
 import de.hs_esslingen.besy.dtos.request.OrderPatchDTO;
 import de.hs_esslingen.besy.dtos.request.OrderRequestDTO;
 import de.hs_esslingen.besy.dtos.request.QuotationRequestDTO;
 import de.hs_esslingen.besy.dtos.response.ApprovalResponseDTO;
-import de.hs_esslingen.besy.dtos.response.InvoiceResponseDTO;
 import de.hs_esslingen.besy.dtos.response.ItemResponseDTO;
 import de.hs_esslingen.besy.dtos.response.OrderResponseDTO;
 import de.hs_esslingen.besy.dtos.response.OrderStatusHistoryResponseDTO;
 import de.hs_esslingen.besy.dtos.response.QuotationResponseDTO;
 import de.hs_esslingen.besy.enums.OrderStatus;
 import de.hs_esslingen.besy.exceptions.BadRequestException;
-import de.hs_esslingen.besy.exceptions.EntityAlreadyExistsException;
 import de.hs_esslingen.besy.exceptions.NotFoundException;
 import de.hs_esslingen.besy.mappers.response.OrderResponseMapper;
 import de.hs_esslingen.besy.mappers.response.QuotationResponseMapper;
-import de.hs_esslingen.besy.models.Invoice;
 import de.hs_esslingen.besy.models.Order;
 import de.hs_esslingen.besy.pdf.OrderPDFService;
 import de.hs_esslingen.besy.services.ApprovalService;
-import de.hs_esslingen.besy.services.CostCenterService;
-import de.hs_esslingen.besy.services.InvoiceService;
 import de.hs_esslingen.besy.services.ItemService;
 import de.hs_esslingen.besy.services.OrderService;
-import de.hs_esslingen.besy.services.PaperlessService;
 import de.hs_esslingen.besy.services.QuotationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -84,10 +70,7 @@ public class OrderController {
     private final ItemService itemService;
     private final QuotationService quotationService;
     private final OrderPDFService orderPDFService;
-    private final PaperlessService paperlessService;
-    private final InvoiceService invoiceService;
     private final ApprovalService approvalService;
-    private final CostCenterService costCenterService;
     private final OrderResponseMapper orderResponseMapper;
     private final QuotationResponseMapper quotationResponseMapper;
 
@@ -289,39 +272,7 @@ public class OrderController {
             return ResponseEntity.noContent().build();
         if (!orderService.isOrderStatusEqual(orderId, OrderStatus.IN_PROGRESS))
             throw new BadRequestException("Bestellstatus befindet sich nicht in Bearbeitung!");
-        itemService.deleteItemOfOrder(orderId, itemId);
-        return ResponseEntity.noContent().build();
-    }
-
-    @GetMapping("{order-id}/invoices")
-    @Operation(description = "Gibt die Rechnungen der angegebenen Bestellung zurück.")
-    @ApiResponse(responseCode = "200", description = "Liste der zugehörigen Rechnungen")
-    @ApiResponse(responseCode = "404", description = "Bestellung nicht gefunden.")
-    @ApiResponse(responseCode = "500", description = "Interner Serverfehler.")
-    public ResponseEntity<List<InvoiceResponseDTO>> getOrderInvoices(
-            @Parameter(description = "ID der Bestellung") @PathVariable("order-id") Long orderId) {
-        if (!orderService.existsOrderById(orderId))
-            throw new NotFoundException("Bestellung nicht gefunden.");
-        return invoiceService.getAllInvoices(orderId);
-    }
-
-    @PostMapping("{order-id}/invoices")
-    @Operation(description = "Erstellt eine Rechnung für die angegebene Bestellung.")
-    @ApiResponse(responseCode = "200", description = "Rechnung erfolgreich erstellt")
-    @ApiResponse(responseCode = "400", description = "Ungültige Anfrage (z. B. falscher Bestellstatus).")
-    @ApiResponse(responseCode = "404", description = "Bestellung oder Kostenstelle nicht gefunden.")
-    @ApiResponse(responseCode = "409", description = "Rechnung existiert bereits.")
-    @ApiResponse(responseCode = "500", description = "Interner Serverfehler.")
-    public ResponseEntity<InvoiceResponseDTO> createOrderInvoice(
-            @Parameter(description = "ID der Bestellung") @PathVariable("order-id") Long orderId,
-            @RequestBody InvoiceRequestDTO dto) {
-        if (!orderService.existsOrderById(orderId))
-            throw new NotFoundException("Bestellung nicht gefunden.");
-        if (invoiceService.existsInvoiceById(dto.getId()))
-            throw new EntityAlreadyExistsException("Rechnung existiert bereits.");
-        if (!costCenterService.existsById(dto.getCostCenterId()))
-            throw new NotFoundException("Kostenstelle nicht gefunden.");
-        return this.invoiceService.createInvoice(dto, orderId);
+        return itemService.deleteItemOfOrder(orderId, itemId);
     }
 
     @GetMapping("{order-id}/quotations")
@@ -387,55 +338,6 @@ public class OrderController {
         if (!orderService.isOrderStatusEqual(orderId, OrderStatus.IN_PROGRESS))
             throw new BadRequestException("Bestellstatus befindet sich nicht in Bearbeitung!");
         return ResponseEntity.ok(quotationResponseMapper.toDto(quotationService.updateQuotation(orderId, index, dto)));
-    }
-
-    @GetMapping(value = "invoice/{invoice-id}/document", produces = MediaType.APPLICATION_PDF_VALUE)
-    @Operation(description = "Gibt das vollständige PDF-Dokument zur angegebenen Rechnung zurück.")
-    @ApiResponse(responseCode = "200", description = "PDF erfolgreich zurückgegeben", content = @Content(mediaType = MediaType.APPLICATION_PDF_VALUE, schema = @Schema(type = "string", format = "binary")))
-    @ApiResponse(responseCode = "404", description = "Rechnung nicht gefunden.")
-    @ApiResponse(responseCode = "500", description = "Interner Serverfehler.")
-    public ResponseEntity<byte[]> getPdfOfInvoice(
-            @Parameter(description = "ID der Rechnung, für die das PDF heruntergeladen wird.") @PathVariable("invoice-id") String invoiceId)
-            throws IOException {
-        if (!invoiceService.existsInvoiceById(invoiceId))
-            throw new NotFoundException("Rechnung nicht gefunden.");
-        return paperlessService.getPdfOfInvoice(invoiceId);
-    }
-
-    @PostMapping(value = "invoice/{invoice-id}/document", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(description = "Lädt eine PDF-Datei hoch und verknüpft sie nach der Verarbeitung mit der angegebenen Rechnung. Jede Rechnung kann ausschließlich mit einem PDF-Dokument verknüpft werden.")
-    @ApiResponse(responseCode = "200", description = "Dokument erfolgreich hochgeladen und mit der Rechnung verknüpft")
-    @ApiResponse(responseCode = "400", description = "Diese Rechnung besitzt bereits ein verknüpftes Dokument mit der id `paperless_id`.")
-    @ApiResponse(responseCode = "404", description = "Rechnung nicht gefunden.")
-    @ApiResponse(responseCode = "500", description = "Fehler beim Hochladen des Dokumentes. Interner Serverfehler.")
-    public ResponseEntity<InvoiceResponseDTO> uploadOrderInvoicePdf(
-            @Parameter(description = "Die hochzuladende PDF-Datei.", content = @Content(mediaType = "multipart/form-data")) @RequestParam("file") MultipartFile file,
-            @Parameter(description = "Die ID der Rechnung, mit der das Dokument verknüpft werden soll") @PathVariable("invoice-id") String invoiceId)
-            throws IOException, ParseException {
-        if (!invoiceService.existsInvoiceById(invoiceId))
-            throw new NotFoundException("Rechnung nicht gefunden.");
-        return paperlessService.uploadPdfToPaperless(file, invoiceId);
-    }
-
-    @GetMapping(value = "invoice/{invoice-id}/document/preview", produces = MediaType.IMAGE_PNG_VALUE)
-    @Operation(description = "Gibt eine Vorschau des PDF-Dokuments als IMG-Datei zur angegebenen Rechnung zurück.")
-    @ApiResponse(responseCode = "200", description = "PDF-Vorschau erfolgreich zurückgegeben", content = @Content(mediaType = MediaType.IMAGE_PNG_VALUE, schema = @Schema(type = "string", format = "binary")))
-    @ApiResponse(responseCode = "404", description = "Rechnung nicht gefunden.")
-    @ApiResponse(responseCode = "500", description = "Interner Serverfehler.")
-    public ResponseEntity<byte[]> getInvoicePdfPreview(
-            @Parameter(description = "ID der Rechnung, für die die PDF-Vorschau abgerufen wird.") @PathVariable("invoice-id") String invoiceId)
-            throws IOException {
-        if (!invoiceService.existsInvoiceById(invoiceId))
-            throw new NotFoundException("Rechnung nicht gefunden.");
-
-        Invoice invoice = invoiceService.getInvoiceById(invoiceId);
-        HttpEntity entity = paperlessService.getPreviewOfPdfOfInvoice(invoiceId);
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.IMAGE_PNG);
-        headers.setContentDisposition(ContentDisposition.builder(invoice.getId() + ".webp").build());
-
-        return new ResponseEntity<>(EntityUtils.toByteArray(entity), headers, HttpStatus.OK);
     }
 
     @GetMapping("{order-id}/approvals")

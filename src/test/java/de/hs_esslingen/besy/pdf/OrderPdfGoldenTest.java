@@ -294,7 +294,9 @@ class OrderPdfGoldenTest {
                         + "'. The current output is located in " + dump
                         + " — check it manually and apply it (or use -Dpdf.golden.update=true).");
             }
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8)
+                    .replace("\r\n", "\n")
+                    .replace('\r', '\n');
         }
     }
 

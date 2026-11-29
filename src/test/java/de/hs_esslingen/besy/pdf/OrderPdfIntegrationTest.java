@@ -10,7 +10,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -36,7 +35,6 @@ import de.hs_esslingen.besy.enums.VatType;
 import de.hs_esslingen.besy.exceptions.NotFoundException;
 import de.hs_esslingen.besy.models.Address;
 import de.hs_esslingen.besy.models.Approval;
-import de.hs_esslingen.besy.models.Invoice;
 import de.hs_esslingen.besy.models.Item;
 import de.hs_esslingen.besy.models.ItemId;
 import de.hs_esslingen.besy.models.Order;
@@ -47,7 +45,6 @@ import de.hs_esslingen.besy.models.Supplier;
 import de.hs_esslingen.besy.models.User;
 import de.hs_esslingen.besy.models.Vat;
 import de.hs_esslingen.besy.repositories.AddressRepository;
-import de.hs_esslingen.besy.repositories.InvoiceRepository;
 import de.hs_esslingen.besy.repositories.ItemRepository;
 import de.hs_esslingen.besy.repositories.OrderRepository;
 import de.hs_esslingen.besy.repositories.PersonRepository;
@@ -87,8 +84,6 @@ class OrderPdfIntegrationTest {
         @Autowired
         private ItemRepository itemRepository;
         @Autowired
-        private InvoiceRepository invoiceRepository;
-        @Autowired
         private PersonRepository personRepository;
         @Autowired
         private QuotationRepository quotationRepository;
@@ -103,7 +98,6 @@ class OrderPdfIntegrationTest {
         void tearDown() {
                 quotationRepository.deleteAll();
                 itemRepository.deleteAll();
-                invoiceRepository.deleteAll();
                 orderRepository.deleteAll();
                 supplierRepository.deleteAll();
                 personRepository.deleteAll();
@@ -182,16 +176,6 @@ class OrderPdfIntegrationTest {
                 itemRepository.saveAll(List.of(
                                 item(order, 1, "Item A", BigDecimal.valueOf(10), 2L, vat19),
                                 item(order, 2, "Item B", BigDecimal.valueOf(5), 4L, vat19)));
-
-                Invoice invoice = new Invoice();
-                invoice.setId("INV-1");
-                invoice.setCostCenterId("CC-1");
-                invoice.setOrderId(order.getId());
-                invoice.setPrice(BigDecimal.valueOf(40));
-                invoice.setDate(LocalDate.of(2025, 1, 20));
-                invoice.setComment("Invoice comment");
-                invoice.setCreatedDate(order.getCreatedDate().atOffset(ZoneOffset.UTC));
-                invoiceRepository.save(invoice);
 
                 Quotation quotation = new Quotation();
                 quotation.setId(new QuotationId(order.getId(), (short) 1));
