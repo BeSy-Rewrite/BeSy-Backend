@@ -64,7 +64,7 @@ public class DocumentTaskPoller {
                     // real problems
         }
         switch (PaperlessTaskInterpreter.interpret(task.get())) {
-            case Outcome.Pending _ -> {
+            case Outcome.Pending e -> {
                 // nothing to do, the lease makes the next cycle ask again
             }
             case Outcome.Succeeded(var documentId) ->

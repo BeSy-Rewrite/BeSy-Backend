@@ -252,7 +252,7 @@ public class PaperlessClient {
             if (!messages.isEmpty()) {
                 return String.join("; ", messages);
             }
-        } catch (JsonProcessingException _) {
+        } catch (JsonProcessingException e) {
             // not JSON, fall through to the raw text
         }
         return raw.isBlank() ? "Paperless hat die Datei abgelehnt." : raw.strip();

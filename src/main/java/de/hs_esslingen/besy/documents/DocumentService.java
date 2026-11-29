@@ -179,7 +179,7 @@ public class DocumentService {
         }
         try {
             return MediaType.parseMediaType(type);
-        } catch (InvalidMediaTypeException _) {
+        } catch (InvalidMediaTypeException e) {
             return MediaType.APPLICATION_OCTET_STREAM;
         }
     }
