@@ -10,12 +10,14 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import de.hs_esslingen.besy.enums.OrderStatus;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Activity;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.BiggestOrder;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.CountedOrder;
@@ -94,6 +96,12 @@ public class WrapRepository {
     private static final List<String> REASONS = List.of("flag_decision_cheapest_offer",
             "flag_decision_most_economical_offer", "flag_decision_sole_supplier", "flag_decision_contract_partner",
             "flag_decision_preferred_supplier_list", "flag_decision_other_reasons");
+
+    /** Every status except deleted, which is never counted. */
+    private static final List<String> STATUSES = Stream.of(OrderStatus.IN_PROGRESS, OrderStatus.COMPLETED,
+            OrderStatus.APPROVALS_RECEIVED, OrderStatus.DEKAN_PENDING, OrderStatus.APPROVED, OrderStatus.REJECTED,
+            OrderStatus.SENT, OrderStatus.SETTLED, OrderStatus.ARCHIVED)
+            .map(status -> "status = '" + status + "'").toList();
 
     /** Creation dates are stored in the time zone of the server, which is usually UTC in a container. */
     private static final String GERMAN_TIME = "(created_date AT TIME ZONE :serverZone AT TIME ZONE 'Europe/Berlin')";
@@ -193,6 +201,7 @@ public class WrapRepository {
                 flags("FROM mine JOIN migrated_data.approvals a ON a.order_id = mine.id", APPROVALS, params),
                 flags("FROM mine", REASONS, params),
                 count("FROM exported JOIN mine ON mine.id = exported.order_id", params),
+                flags("FROM mine", STATUSES, params),
                 jdbc.query(ORDERS + """
                         SELECT recipient AS name, count(*) AS count FROM recipients WHERE owner_user_id = :user
                         GROUP BY person_id, recipient ORDER BY count DESC, recipient LIMIT
@@ -275,6 +284,7 @@ public class WrapRepository {
                 people("SELECT owner_user_id, count(*) AS score FROM exported GROUP BY owner_user_id", "DESC", params),
                 matrix("FROM o JOIN migrated_data.approvals a ON a.order_id = o.id", APPROVALS, params),
                 matrix("FROM o", REASONS, params),
+                matrix("FROM o", STATUSES, params),
                 participants,
                 count("FROM o", params),
                 histogram("o", "month", 12, params),

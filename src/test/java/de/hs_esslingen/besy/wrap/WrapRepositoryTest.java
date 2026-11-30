@@ -21,6 +21,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import de.hs_esslingen.besy.PostgresTestContainerConfig;
+import de.hs_esslingen.besy.enums.OrderStatus;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Activity;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.CountedOrder;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Money;
@@ -509,6 +510,31 @@ class WrapRepositoryTest {
                 new PersonCounts("me x", List.of(1L, 0L, 0L, 0L, 0L, 0L), true));
         assertThat(rankings.reasons()).containsExactly(
                 new PersonCounts("me x", List.of(0L, 0L, 1L, 0L, 0L, 0L), true));
+    }
+
+    @Test
+    void should_count_orders_by_current_status_for_me_and_for_everyone() {
+        insertOrder(me, "2026-02-01", "IN_PROGRESS", null, null, null, "T1");
+        insertOrder(me, "2026-02-01", "SETTLED", 1, "EUR", acme, "T1");
+        insertOrder(me, "2026-02-01", "SETTLED", 1, "EUR", acme, "T1");
+        insertOrder(me, "2026-02-01", "DELETED", 1, "EUR", acme, "T1");
+        insertOrder(insertUser("other"), "2026-02-01", "SENT", 1, "EUR", acme, "T1");
+
+        List<Long> mine = List.of(1L, 0L, 0L, 0L, 0L, 0L, 0L, 2L, 0L);
+        assertThat(repository.loadActivity(me, YEAR).statuses()).isEqualTo(mine);
+        assertThat(repository.loadRankings(me, YEAR).statuses()).containsExactly(
+                new PersonCounts("me x", mine, true),
+                new PersonCounts("other x", List.of(0L, 0L, 0L, 0L, 0L, 0L, 1L, 0L, 0L), false));
+    }
+
+    @Test
+    void should_cover_every_status_that_is_counted() {
+        for (OrderStatus status : OrderStatus.values()) {
+            insertOrder(me, "2026-02-01", status.name(), 1, "EUR", acme, "T1");
+        }
+
+        assertThat(repository.loadActivity(me, YEAR).statuses()).containsOnly(1L)
+                .hasSize(OrderStatus.values().length - 1);
     }
 
     private long insertPerson(String name, String email) {
