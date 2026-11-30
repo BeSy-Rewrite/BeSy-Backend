@@ -1,5 +1,11 @@
 package de.hs_esslingen.besy.services;
 
+import java.util.List;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import de.hs_esslingen.besy.dtos.request.AddressRequestDTO;
 import de.hs_esslingen.besy.dtos.response.AddressResponseDTO;
 import de.hs_esslingen.besy.enums.AddressOwnerType;
@@ -13,14 +19,10 @@ import de.hs_esslingen.besy.repositories.AddressRepository;
 import de.hs_esslingen.besy.repositories.PersonRepository;
 import de.hs_esslingen.besy.repositories.SupplierRepository;
 import lombok.AllArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-
 
 @Service
 @AllArgsConstructor
+@Transactional
 public class AddressService {
 
     private final AddressRepository addressRepository;
@@ -29,8 +31,6 @@ public class AddressService {
 
     private final AddressRequestMapper addressRequestMapper;
     private final AddressResponseMapper addressResponseMapper;
-
-    private final SupplierService supplierService;
 
     @Deprecated
     public ResponseEntity<List<AddressResponseDTO>> getAddresses() {
@@ -47,14 +47,12 @@ public class AddressService {
     }
 
     public ResponseEntity<AddressResponseDTO> createAddress(
-            AddressRequestDTO dto, AddressOwnerType addressOwnerType
-    ) {
+            AddressRequestDTO dto, AddressOwnerType addressOwnerType) {
         Address address = addressRequestMapper.toEntity(dto);
         address.setOwnerType(addressOwnerType);
         Address addressPersisted = addressRepository.save(address);
         return ResponseEntity.ok(addressResponseMapper.toDto(addressPersisted));
     }
-
 
     public ResponseEntity<List<AddressResponseDTO>> getSupplierAddresses() {
         List<Address> addresses = addressRepository.getAddressByOwnerType(AddressOwnerType.Supplier);
@@ -65,7 +63,8 @@ public class AddressService {
         Supplier supplier = supplierRepository.findById(supplierId)
                 .orElseThrow(() -> new NotFoundException("Lieferant nicht gefunden."));
 
-        if(supplier.getAddressId() == null || !existsById(supplier.getAddressId())) throw new NotFoundException("Dieser Lieferant besitzt keine Adresse.");
+        if (supplier.getAddressId() == null || !existsById(supplier.getAddressId()))
+            throw new NotFoundException("Dieser Lieferant besitzt keine Adresse.");
         Address address = supplier.getAddress();
 
         if (address.getOwnerType() != AddressOwnerType.Supplier) {
@@ -84,7 +83,8 @@ public class AddressService {
         Person person = personRepository.findById(personId)
                 .orElseThrow(() -> new NotFoundException("Person nicht gefunden."));
 
-        if(person.getAddressId() == null || !existsById(person.getAddressId())) throw new NotFoundException("Diese Person besitzt keine Adresse.");
+        if (person.getAddressId() == null || !existsById(person.getAddressId()))
+            throw new NotFoundException("Diese Person besitzt keine Adresse.");
         Address address = person.getAddress();
 
         if (address.getOwnerType() != AddressOwnerType.Person) {

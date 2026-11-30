@@ -1,5 +1,11 @@
 package de.hs_esslingen.besy.services;
 
+import java.util.List;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import de.hs_esslingen.besy.dtos.request.SupplierRequestDTO;
 import de.hs_esslingen.besy.dtos.response.CreateSupplierResponseDTO;
 import de.hs_esslingen.besy.dtos.response.SupplierResponseDTO;
@@ -14,13 +20,10 @@ import de.hs_esslingen.besy.models.Address;
 import de.hs_esslingen.besy.models.Supplier;
 import de.hs_esslingen.besy.repositories.SupplierRepository;
 import lombok.AllArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 @Service
 @AllArgsConstructor
+@Transactional
 public class SupplierService {
 
     private final SupplierRepository supplierRepository;
@@ -57,7 +60,7 @@ public class SupplierService {
 
         supplierRequestMapper.partialUpdate(supplier, dto);
 
-        if(supplier.getAddress() != null) {
+        if (supplier.getAddress() != null) {
             if (supplier.getAddress().getOwnerType() != AddressOwnerType.Supplier) {
                 throw new BadRequestException("Adresse ist keinem Lieferanten zugeordnet.");
             }

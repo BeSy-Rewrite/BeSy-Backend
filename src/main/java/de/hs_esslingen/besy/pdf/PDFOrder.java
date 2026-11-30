@@ -762,9 +762,12 @@ public class PDFOrder {
             Quotation quotation = items.get(i);
             PDFQuotation pdfQuotation = this.quotations.get(i + 1);
             pdfQuotation.setIndex(Integer.valueOf(quotation.getIndex()));
-            pdfQuotation.setPrice(PdfValueFormatter.formatCurrency(quotation.getPrice()));
+            pdfQuotation.setPrice(
+                    quotation.getPrice() != null ? PdfValueFormatter.formatCurrency(quotation.getPrice()) : "");
             pdfQuotation.setCompanyName(quotation.getCompanyName());
-            pdfQuotation.setDate(PdfValueFormatter.formatDate(quotation.getQuoteDate(), locale));
+            pdfQuotation.setDate(
+                    quotation.getQuoteDate() != null ? PdfValueFormatter.formatDate(quotation.getQuoteDate(), locale)
+                            : "");
         }
     }
 

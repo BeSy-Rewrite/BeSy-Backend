@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
 
 import de.hs_esslingen.besy.dtos.insy.InsyItemRequestDTO;
@@ -29,6 +30,7 @@ import de.hs_esslingen.besy.repositories.SupplierRepository;
 import de.hs_esslingen.besy.repositories.UserRepository;
 
 @Service
+@Transactional
 public class InsyService {
 
         private final RestClient oAuthRestClient;

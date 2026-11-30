@@ -1,5 +1,12 @@
 package de.hs_esslingen.besy.services;
 
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import de.hs_esslingen.besy.dtos.request.QuotationRequestDTO;
 import de.hs_esslingen.besy.dtos.response.QuotationResponseDTO;
 import de.hs_esslingen.besy.mappers.request.QuotationRequestMapper;
@@ -11,14 +18,10 @@ import de.hs_esslingen.besy.repositories.OrderRepository;
 import de.hs_esslingen.besy.repositories.QuotationRepository;
 import de.hs_esslingen.besy.repositories.SupplierRepository;
 import lombok.AllArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
 
 @Service
 @AllArgsConstructor
+@Transactional
 public class QuotationService {
 
     private final QuotationRepository quotationRepository;
@@ -61,4 +64,3 @@ public class QuotationService {
         return quotationRepository.existsById(new QuotationId(orderId, index));
     }
 }
-
