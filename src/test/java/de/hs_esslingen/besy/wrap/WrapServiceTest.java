@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -22,7 +23,7 @@ import de.hs_esslingen.besy.wrap.WrapResponseDTO.Previous;
 @ExtendWith(MockitoExtension.class)
 class WrapServiceTest {
 
-    private static final LocalDate TODAY = LocalDate.of(2026, 11, 30);
+    private static final LocalDateTime TODAY = LocalDateTime.of(2026, 11, 30, 12, 0);
 
     @Mock
     private WrapRepository repository;
@@ -53,7 +54,7 @@ class WrapServiceTest {
 
     @Test
     void should_handle_the_leap_day() {
-        service.getWrap(1L, 2028, LocalDate.of(2028, 2, 29));
+        service.getWrap(1L, 2028, LocalDateTime.of(2028, 2, 29, 12, 0));
 
         verify(repository).loadPrevious(1L, new WrapPeriod(LocalDate.of(2027, 1, 1), LocalDate.of(2027, 3, 1)));
     }

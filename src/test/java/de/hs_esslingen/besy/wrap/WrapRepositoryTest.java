@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,11 +17,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import de.hs_esslingen.besy.PostgresTestContainerConfig;
+import de.hs_esslingen.besy.wrap.WrapResponseDTO.CountedOrder;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Money;
+import de.hs_esslingen.besy.wrap.WrapResponseDTO.Open;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Own;
-import de.hs_esslingen.besy.wrap.WrapResponseDTO.Place;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Ranked;
+import de.hs_esslingen.besy.wrap.WrapResponseDTO.RankedPerson;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Rankings;
+import de.hs_esslingen.besy.wrap.WrapResponseDTO.Usage;
 
 @DataJpaTest
 @Import({ PostgresTestContainerConfig.class, WrapRepository.class })
@@ -183,22 +187,29 @@ class WrapRepositoryTest {
     }
 
     @Test
-    void should_rank_me_among_at_least_five_participants() {
+    void should_rank_everyone_by_name_and_mark_me() {
         insertOrder(me, "2026-01-05", "SENT", 300, "EUR", acme, "T1");
         insertOrder(me, "2026-01-06", "SENT", 1, "EUR", acme, "T1");
-        for (int i = 0; i < 4; i++) {
+        for (int i = 1; i <= 4; i++) {
             long other = insertUser("other" + i);
-            for (int n = 0; n <= i; n++) {
+            for (int n = 0; n < i; n++) {
                 insertOrder(other, "2026-01-05", "SENT", 100, "EUR", bolt, "T2");
             }
         }
 
         Rankings rankings = repository.loadRankings(me, YEAR);
 
-        // others have 1, 2, 3 and 4 orders, I have 2
-        assertThat(rankings.orders()).isEqualTo(new Place(3, 5));
-        assertThat(rankings.volume()).isEqualTo(new Place(2, 5));
-        assertThat(rankings.speed()).isNull();
+        assertThat(rankings.orders()).containsExactly(
+                new RankedPerson(1, "other4 x", new BigDecimal("4"), false),
+                new RankedPerson(2, "other3 x", new BigDecimal("3"), false),
+                new RankedPerson(3, "me x", new BigDecimal("2"), true),
+                new RankedPerson(3, "other2 x", new BigDecimal("2"), false),
+                new RankedPerson(5, "other1 x", new BigDecimal("1"), false));
+        assertThat(rankings.volume()).extracting(RankedPerson::name)
+                .containsExactly("other4 x", "me x", "other3 x", "other2 x", "other1 x");
+        assertThat(rankings.volume().get(1).value()).isEqualByComparingTo("301");
+        assertThat(rankings.quantity()).isEmpty();
+        assertThat(rankings.speed()).isEmpty();
         assertThat(rankings.participantCount()).isEqualTo(5);
         assertThat(rankings.orderCount()).isEqualTo(12);
         assertThat(rankings.suppliers()).containsExactly(new Ranked("Bolt", 10), new Ranked("Acme", 2));
@@ -206,22 +217,135 @@ class WrapRepositoryTest {
     }
 
     @Test
-    void should_hide_all_rankings_below_five_participants() {
+    void should_rank_the_fastest_average_first() {
+        long slow = insertOrder(me, "2026-02-01", "SENT", 1, "EUR", acme, "T1");
+        insertStatus(slow, "SENT", "2026-02-11");
+        long fast = insertOrder(insertUser("other"), "2026-02-01", "SENT", 1, "EUR", acme, "T1");
+        insertStatus(fast, "SENT", "2026-02-03");
+
+        assertThat(repository.loadRankings(me, YEAR).speed()).containsExactly(
+                new RankedPerson(1, "other x", new BigDecimal("2.0"), false),
+                new RankedPerson(2, "me x", new BigDecimal("10.0"), true));
+    }
+
+    @Test
+    void should_rank_the_highest_savings_first() {
+        long mine = insertOrder(me, "2026-02-01", "SENT", 100, "EUR", acme, "T1");
+        insertQuotation(mine, 1, 130);
+        long theirs = insertOrder(insertUser("other"), "2026-02-01", "SENT", 100, "EUR", acme, "T1");
+        insertQuotation(theirs, 1, 200);
+        long nothing = insertOrder(insertUser("none"), "2026-02-01", "SENT", 100, "EUR", acme, "T1");
+        insertQuotation(nothing, 1, 90);
+
+        assertThat(repository.loadRankings(me, YEAR).savings()).extracting(RankedPerson::name)
+                .containsExactly("other x", "me x");
+    }
+
+    @Test
+    void should_not_rank_a_single_person() {
         insertOrder(me, "2026-01-05", "SENT", 300, "EUR", acme, "T1");
-        for (int i = 0; i < 3; i++) {
-            insertOrder(insertUser("other" + i), "2026-01-05", "SENT", 100, "EUR", bolt, "T2");
-        }
 
         assertThat(repository.loadRankings(me, YEAR)).isNull();
     }
 
     @Test
-    void should_not_place_a_user_who_did_not_take_part() {
-        for (int i = 0; i < 5; i++) {
-            insertOrder(insertUser("other" + i), "2026-01-05", "SENT", 100, "EUR", bolt, "T2");
-        }
+    void should_measure_how_long_orders_were_open() {
+        long first = insertOrder(me, "2026-02-01", "ARCHIVED", 1, "EUR", acme, "T1");
+        insertStatus(first, "SETTLED", "2026-02-11");
+        insertStatus(first, "ARCHIVED", "2026-05-01");
+        long second = insertOrder(me, "2026-03-01", "SETTLED", 1, "EUR", acme, "T1");
+        insertStatus(second, "SETTLED", "2026-03-21");
+        long waiting = insertOrder(me, "2026-04-01", "SENT", 1, "EUR", acme, "T1");
+        insertOrder(me, "2026-05-01", "COMPLETED", 1, "EUR", acme, "T1");
+        insertOrder(me, "2026-01-01", "REJECTED", 1, "EUR", acme, "T1");
+        // settled without history, for example migrated from the old system
+        insertOrder(me, "2026-01-02", "SETTLED", 1, "EUR", acme, "T1");
 
-        assertThat(repository.loadRankings(me, YEAR).orders()).isNull();
+        Open open = repository.loadOpen(me, YEAR, LocalDateTime.of(2026, 5, 11, 0, 0));
+
+        assertThat(open.averageDays()).isEqualTo(15.0);
+        assertThat(open.longestOrder().id()).isEqualTo(second);
+        assertThat(open.longestOrder().days()).isEqualTo(20.0);
+        assertThat(open.openCount()).isEqualTo(2);
+        assertThat(open.oldestOrder().id()).isEqualTo(waiting);
+        assertThat(open.oldestOrder().days()).isEqualTo(40.0);
+    }
+
+    @Test
+    void should_return_no_open_times_without_orders() {
+        Open open = repository.loadOpen(me, YEAR, LocalDateTime.of(2026, 5, 11, 0, 0));
+
+        assertThat(open).isEqualTo(new Open(null, null, 0, null));
+    }
+
+    @Test
+    void should_find_the_order_with_the_most_mails() {
+        long few = insertOrder(me, "2026-02-01", "SENT", 1, "EUR", acme, "T1");
+        long many = insertOrder(me, "2026-02-02", "SENT", 1, "EUR", acme, "T1");
+        insertMails(few, 1);
+        insertMails(many, 4);
+
+        Usage usage = repository.loadUsage(me, YEAR, 2026);
+
+        assertThat(usage.mostMailedOrder()).isEqualTo(new CountedOrder(many, "Order 2026-02-02", 4));
+    }
+
+    @Test
+    void should_count_only_finished_searches() {
+        insertSearch(me, "mon", "2026-03-01 10:00:00");
+        insertSearch(me, "monitor", "2026-03-01 10:00:02");
+        insertSearch(me, "monitor", "2026-03-01 10:00:04"); // next page of the same search
+        insertSearch(me, "Monitor ", "2026-03-02 10:00:00");
+        insertSearch(me, "kabel", "2026-03-03 10:00:00");
+        insertSearch(me, "kabel", "2025-03-03 10:00:00");
+        insertSearch(insertUser("other"), "geheim", "2026-04-01 10:00:00");
+
+        Usage usage = repository.loadUsage(me, YEAR, 2026);
+
+        assertThat(usage.searchCount()).isEqualTo(3);
+        assertThat(usage.topSearch()).isEqualTo(new Ranked("monitor", 2));
+    }
+
+    @Test
+    void should_read_the_time_and_requests_of_the_year() {
+        insertPreference("TRACKING_DATA", "{\"year\": 2026, \"requests\": 500, \"errors\": 1, \"totalTime\": 7200000}");
+        insertPreference("TRACKING_DATA", "{\"year\": 2025, \"requests\": 9, \"errors\": 1, \"totalTime\": 9}");
+        insertPreference("ORDER_PRESETS", "{\"label\": \"a\"}");
+        insertPreference("ORDER_PRESETS", "{\"label\": \"b\"}");
+
+        Usage usage = repository.loadUsage(me, YEAR, 2026);
+
+        assertThat(usage.toolTimeMs()).isEqualTo(7200000L);
+        assertThat(usage.requestCount()).isEqualTo(500L);
+        assertThat(usage.savedFilterCount()).isEqualTo(2);
+    }
+
+    @Test
+    void should_ignore_recorded_times_of_users_who_disabled_tracking() {
+        insertPreference("TRACKING_DATA", "{\"year\": 2026, \"requests\": 500, \"errors\": 1, \"totalTime\": 7200000}");
+        insertPreference("TRACKING_SETTINGS", "{\"disableTracking\": true}");
+
+        Usage usage = repository.loadUsage(me, YEAR, 2026);
+
+        assertThat(usage.toolTimeMs()).isNull();
+        assertThat(usage.requestCount()).isNull();
+    }
+
+    @Test
+    void should_return_empty_usage_without_any_data() {
+        assertThat(repository.loadUsage(me, YEAR, 2026)).isEqualTo(new Usage(null, 0, null, null, null, 0));
+    }
+
+    private void insertSearch(long user, String query, String time) {
+        jdbc.update("""
+                INSERT INTO migrated_data.search_log(query, result_count, user_id, searched_at)
+                VALUES (?, 1, ?, ?::timestamp AT TIME ZONE current_setting('TimeZone'))
+                """, query, user, time);
+    }
+
+    private void insertPreference(String type, String json) {
+        jdbc.update("INSERT INTO migrated_data.user_preferences(user_id, preference_type, preferences) VALUES (?, ?, ?::jsonb)",
+                me, type, json);
     }
 
     private long insertUser(String name) {

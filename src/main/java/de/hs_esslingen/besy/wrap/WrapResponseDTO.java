@@ -9,9 +9,10 @@ import java.util.List;
  *
  * @param inProgress the year is not over yet, {@code previous} then covers the same days of the previous year
  * @param previous   {@code null} without orders in the previous year
- * @param rankings   {@code null} if there are too few participants, see {@link WrapRepository}
+ * @param rankings   {@code null} if there is nobody to compare with
  */
-public record WrapResponseDTO(int year, boolean inProgress, Own own, Previous previous, Rankings rankings) {
+public record WrapResponseDTO(int year, boolean inProgress, Own own, Open open, Usage usage, Previous previous,
+        Rankings rankings) {
 
     /** Lists have a fixed length: 12 months (January first), 7 weekdays (Monday first). */
     public record Own(
@@ -43,14 +44,31 @@ public record WrapResponseDTO(int year, boolean inProgress, Own own, Previous pr
     }
 
     /**
-     * Rankings never name other users: {@code orders}, {@code quantity}, {@code volume} and {@code speed} only hold
-     * the place of the requesting user and are {@code null} if they did not take part.
+     * How long orders were open, from their creation until they were settled or archived.
+     *
+     * @param openCount   orders that are still open
+     * @param oldestOrder the open order that has been waiting the longest
      */
+    public record Open(Double averageDays, TimedOrder longestOrder, long openCount, TimedOrder oldestOrder) {
+    }
+
+    /**
+     * What the user did in BeSy. Only ever shown to that user, unlike orders this is not visible to everyone.
+     *
+     * @param toolTimeMs   {@code null} if nothing was recorded or the user disabled tracking
+     * @param requestCount see {@code toolTimeMs}
+     */
+    public record Usage(CountedOrder mostMailedOrder, long searchCount, Ranked topSearch, Long toolTimeMs,
+            Long requestCount, long savedFilterCount) {
+    }
+
+    /** Complete lists, best first. They only contain figures every user can look up in the orders anyway. */
     public record Rankings(
-            Place orders,
-            Place quantity,
-            Place volume,
-            Place speed,
+            List<RankedPerson> orders,
+            List<RankedPerson> quantity,
+            List<RankedPerson> volume,
+            List<RankedPerson> savings,
+            List<RankedPerson> speed,
             long participantCount,
             long orderCount,
             List<Long> ordersPerMonth,
@@ -65,7 +83,11 @@ public record WrapResponseDTO(int year, boolean inProgress, Own own, Previous pr
     public record Ranked(String name, long count) {
     }
 
-    public record Place(long place, long participants) {
+    /** @param me whether this is the requesting user */
+    public record RankedPerson(long place, String name, BigDecimal value, boolean me) {
+    }
+
+    public record CountedOrder(long id, String label, long count) {
     }
 
     public record FirstOrder(long id, String label, LocalDate date) {

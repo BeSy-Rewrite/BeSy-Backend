@@ -1,6 +1,7 @@
 package de.hs_esslingen.besy.wrap;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -11,14 +12,17 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.BiggestOrder;
+import de.hs_esslingen.besy.wrap.WrapResponseDTO.CountedOrder;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.FirstOrder;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Money;
+import de.hs_esslingen.besy.wrap.WrapResponseDTO.Open;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Own;
-import de.hs_esslingen.besy.wrap.WrapResponseDTO.Place;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Previous;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Ranked;
+import de.hs_esslingen.besy.wrap.WrapResponseDTO.RankedPerson;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Rankings;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.TimedOrder;
+import de.hs_esslingen.besy.wrap.WrapResponseDTO.Usage;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -29,11 +33,11 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class WrapRepository {
 
-    /** Below this number of participants a place would reveal too much about the others. */
-    static final int MIN_PARTICIPANTS = 5;
+    private static final int MIN_PARTICIPANTS = 2;
+    private static final int MAX_ITEMS = 50;
+    private static final int UNLIMITED = Integer.MAX_VALUE;
 
     private static final int TOP_OWN = 3;
-    private static final int TOP_ALL = 5;
 
     /** Opens a CTE list: {@code o} holds all orders of the period, {@code mine} those of the user. */
     private static final String ORDERS = """
@@ -54,6 +58,29 @@ public class WrapRepository {
                        round((extract(epoch FROM sent.sent_at - o.created_date) / 86400)::numeric, 1)::float8 AS days
                 FROM o JOIN sent ON sent.order_id = o.id
                 WHERE sent.sent_at >= o.created_date
+            ), saved AS (
+                SELECT o.owner_user_id, greatest(q.highest - o.quote_price, 0) AS amount
+                FROM o JOIN (
+                    SELECT order_id, max(price) AS highest FROM migrated_data.quotation GROUP BY order_id
+                ) q ON q.order_id = o.id
+                WHERE o.approved AND o.cur = 'EUR' AND o.quote_price > 0
+            )
+            """;
+
+    /**
+     * The search runs while typing and again for every page, and each run is logged. Only the last entry of such a
+     * series is a search somebody actually wanted.
+     */
+    private static final String SEARCHES = """
+            WITH log AS (
+                SELECT lower(trim(query)) AS term, searched_at,
+                       lead(lower(trim(query))) OVER w AS next_term, lead(searched_at) OVER w AS next_at
+                FROM migrated_data.search_log
+                WHERE user_id = :user AND searched_at >= :from AND searched_at < :to
+                WINDOW w AS (ORDER BY searched_at, id)
+            ), finished AS (
+                SELECT term FROM log
+                WHERE next_term IS NULL OR NOT starts_with(next_term, term) OR next_at > searched_at + interval '10 seconds'
             )
             """;
 
@@ -109,7 +136,53 @@ public class WrapRepository {
         return new Previous(count("FROM mine", params), itemQuantity(params), volume(params));
     }
 
-    /** @return {@code null} with fewer than {@link #MIN_PARTICIPANTS} users who created an order in the period */
+    public Open loadOpen(long userId, WrapPeriod period, LocalDateTime now) {
+        MapSqlParameterSource params = params(userId, period).addValue("now", now);
+        String closed = """
+                , closed AS (
+                    SELECT mine.id, mine.content_description AS label, %s AS days
+                    FROM mine JOIN (
+                        SELECT order_id, min("timestamp") AS closed_at FROM migrated_data.order_status_history
+                        WHERE status IN ('SETTLED', 'ARCHIVED') GROUP BY order_id
+                    ) c ON c.order_id = mine.id
+                    WHERE mine.status IN ('SETTLED', 'ARCHIVED') AND c.closed_at >= mine.created_date
+                )
+                """.formatted(days("c.closed_at"));
+        String waiting = " FROM mine WHERE status NOT IN ('SETTLED', 'ARCHIVED', 'REJECTED') AND created_date <= :now";
+        return new Open(
+                jdbc.queryForObject(ORDERS + closed + "SELECT round(avg(days)::numeric, 1)::float8 FROM closed", params,
+                        Double.class),
+                first(closed + "SELECT * FROM closed ORDER BY days DESC, id LIMIT 1", params, TIMED),
+                count(waiting, params),
+                first("SELECT id, content_description AS label, " + days(":now::timestamp") + " AS days" + waiting
+                        + " ORDER BY created_date, id LIMIT 1", params, TIMED));
+    }
+
+    public Usage loadUsage(long userId, WrapPeriod period, int year) {
+        MapSqlParameterSource params = params(userId, period).addValue("year", year);
+        Ranked topSearch = jdbc.query(SEARCHES + """
+                SELECT term AS name, count(*) AS count FROM finished GROUP BY term ORDER BY count DESC, term LIMIT 1
+                """, params, RANKED).stream().findFirst().orElse(null);
+        return new Usage(
+                first("""
+                        SELECT mine.id, mine.content_description AS label, sum((p.preferences ->> 'mailCount')::int) AS count
+                        FROM migrated_data.user_preferences p JOIN mine ON mine.id = (p.preferences ->> 'orderId')::bigint
+                        WHERE p.user_id = :user AND p.preference_type = 'MAILS_SENT'
+                        GROUP BY mine.id, label HAVING sum((p.preferences ->> 'mailCount')::int) > 0
+                        ORDER BY count DESC, mine.id LIMIT 1
+                        """, params,
+                        (rs, i) -> new CountedOrder(rs.getLong("id"), rs.getString("label"), rs.getLong("count"))),
+                jdbc.queryForObject(SEARCHES + "SELECT count(*) FROM finished", params, Long.class),
+                topSearch,
+                tracked("totalTime", params),
+                tracked("requests", params),
+                jdbc.queryForObject("""
+                        SELECT count(*) FROM migrated_data.user_preferences
+                        WHERE user_id = :user AND preference_type = 'ORDER_PRESETS'
+                        """, params, Long.class));
+    }
+
+    /** @return {@code null} if nobody else created an order in the period */
     public Rankings loadRankings(long userId, WrapPeriod period) {
         MapSqlParameterSource params = params(userId, period);
         long participants = count(
@@ -118,23 +191,43 @@ public class WrapRepository {
             return null;
         }
         return new Rankings(
-                place("SELECT owner_user_id, count(*) AS score FROM o GROUP BY owner_user_id", params),
-                place("""
+                people("SELECT owner_user_id, count(*) AS score FROM o GROUP BY owner_user_id", "DESC", params),
+                people("""
                         SELECT o.owner_user_id, sum(i.quantity) AS score
                         FROM o JOIN migrated_data.item i ON i.order_id = o.id GROUP BY o.owner_user_id
-                        """, params),
-                place("""
+                        """, "DESC", params),
+                people("""
                         SELECT owner_user_id, sum(quote_price) AS score
                         FROM o WHERE approved AND cur = 'EUR' AND quote_price > 0 GROUP BY owner_user_id
-                        """, params),
-                place("SELECT owner_user_id, -avg(days) AS score FROM timed GROUP BY owner_user_id", params),
+                        """, "DESC", params),
+                people("""
+                        SELECT owner_user_id, sum(amount) AS score
+                        FROM saved GROUP BY owner_user_id HAVING sum(amount) > 0
+                        """, "DESC", params),
+                people("SELECT owner_user_id, round(avg(days)::numeric, 1) AS score FROM timed GROUP BY owner_user_id",
+                        "ASC", params),
                 participants,
                 count("FROM o", params),
                 histogram("o", "month", 12, params),
-                suppliers("o", TOP_ALL, params),
-                costCenters("o", TOP_ALL, params),
+                suppliers("o", UNLIMITED, params),
+                costCenters("o", UNLIMITED, params),
                 // an article only one order contains says more about that order than about the faculty
-                items("o", "count(DISTINCT o.id)", 2, TOP_ALL, params));
+                items("o", "count(DISTINCT o.id)", 2, MAX_ITEMS, params));
+    }
+
+    private static String days(String end) {
+        return "round((extract(epoch FROM " + end + " - created_date) / 86400)::numeric, 1)::float8";
+    }
+
+    private Long tracked(String field, MapSqlParameterSource params) {
+        return jdbc.queryForObject("""
+                SELECT sum((preferences ->> '%s')::numeric)::bigint FROM migrated_data.user_preferences
+                WHERE user_id = :user AND preference_type = 'TRACKING_DATA' AND preferences ->> 'year' = :year::text
+                  AND NOT EXISTS (
+                    SELECT 1 FROM migrated_data.user_preferences settings
+                    WHERE settings.user_id = :user AND settings.preference_type = 'TRACKING_SETTINGS'
+                      AND settings.preferences ->> 'disableTracking' = 'true')
+                """.formatted(field), params, Long.class);
     }
 
     private static MapSqlParameterSource params(long userId, WrapPeriod period) {
@@ -221,13 +314,8 @@ public class WrapRepository {
 
     /** Quotations carry no currency, they are entered in euro. */
     private BigDecimal savings(MapSqlParameterSource params) {
-        return jdbc.queryForObject(ORDERS + """
-                SELECT coalesce(sum(greatest(q.highest - mine.quote_price, 0)), 0)
-                FROM mine JOIN (
-                    SELECT order_id, max(price) AS highest FROM migrated_data.quotation GROUP BY order_id
-                ) q ON q.order_id = mine.id
-                WHERE mine.approved AND mine.cur = 'EUR' AND mine.quote_price > 0
-                """, params, BigDecimal.class);
+        return jdbc.queryForObject(ORDERS
+                + "SELECT coalesce(sum(amount), 0) FROM saved WHERE owner_user_id = :user", params, BigDecimal.class);
     }
 
     private long mailCount(MapSqlParameterSource params) {
@@ -238,15 +326,15 @@ public class WrapRepository {
                 """, params, Long.class);
     }
 
-    private Place place(String scores, MapSqlParameterSource params) {
-        return first("""
-                SELECT place, participants FROM (
-                    SELECT owner_user_id, rank() OVER (ORDER BY score DESC) AS place, count(*) OVER () AS participants
-                    FROM (%s) scores WHERE owner_user_id IS NOT NULL
-                ) ranked
-                WHERE owner_user_id = :user AND participants >= %d
-                """.formatted(scores, MIN_PARTICIPANTS), params,
-                (rs, i) -> new Place(rs.getLong("place"), rs.getLong("participants")));
+    private List<RankedPerson> people(String scores, String direction, MapSqlParameterSource params) {
+        return jdbc.query(ORDERS + """
+                SELECT rank() OVER (ORDER BY score %s) AS place, concat_ws(' ', u.name, u.surname) AS name, score,
+                       u.id = :user AS me
+                FROM (%s) scores JOIN migrated_data."user" u ON u.id = scores.owner_user_id
+                ORDER BY place, name, u.id
+                """.formatted(direction, scores), params,
+                (rs, i) -> new RankedPerson(rs.getLong("place"), rs.getString("name"), rs.getBigDecimal("score"),
+                        rs.getBoolean("me")));
     }
 
     private <T> T first(String sql, MapSqlParameterSource params, RowMapper<T> mapper) {

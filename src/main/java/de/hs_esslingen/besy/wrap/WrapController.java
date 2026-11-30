@@ -1,6 +1,6 @@
 package de.hs_esslingen.besy.wrap;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
@@ -15,7 +15,7 @@ import de.hs_esslingen.besy.exceptions.NotAuthorizedException;
 import de.hs_esslingen.besy.services.UserService;
 import lombok.RequiredArgsConstructor;
 
-/** Year in review of the logged-in user. There is deliberately no way to request it for someone else. */
+/** Year in review of the logged-in user. Usage data of other users is deliberately not available. */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("${api.prefix}/users/me/wrap")
@@ -31,7 +31,7 @@ public class WrapController {
 
     @GetMapping("/{year}")
     public ResponseEntity<WrapResponseDTO> getWrap(@AuthenticationPrincipal Jwt jwt, @PathVariable("year") int year) {
-        return ResponseEntity.ok(wrapService.getWrap(currentUserId(jwt), year, LocalDate.now()));
+        return ResponseEntity.ok(wrapService.getWrap(currentUserId(jwt), year, LocalDateTime.now()));
     }
 
     private long currentUserId(Jwt jwt) {

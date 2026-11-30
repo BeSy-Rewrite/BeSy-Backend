@@ -1,6 +1,7 @@
 package de.hs_esslingen.besy.wrap;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -23,8 +24,9 @@ public class WrapService {
         return repository.findYears(userId);
     }
 
-    /** @param today decides whether the year is still running */
-    public WrapResponseDTO getWrap(long userId, int year, LocalDate today) {
+    /** @param now decides whether the year is still running and how long open orders have been waiting */
+    public WrapResponseDTO getWrap(long userId, int year, LocalDateTime now) {
+        LocalDate today = now.toLocalDate();
         if (year < FIRST_YEAR || year > today.getYear()) {
             throw new BadRequestException("Für das Jahr " + year + " gibt es keinen Rückblick.");
         }
@@ -36,6 +38,7 @@ public class WrapService {
 
         Previous previous = repository.loadPrevious(userId, new WrapPeriod(start.minusYears(1), previousEnd));
         return new WrapResponseDTO(year, inProgress, repository.loadOwn(userId, period),
+                repository.loadOpen(userId, period, now), repository.loadUsage(userId, period, year),
                 previous != null && previous.orderCount() > 0 ? previous : null,
                 repository.loadRankings(userId, period));
     }
