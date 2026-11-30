@@ -50,11 +50,13 @@ public record WrapResponseDTO(int year, boolean inProgress, Own own, Open open, 
      * @param mostChangedOrders    orders with the most status changes
      * @param approvals            RZ/EDV, furniture, room for furniture, room for devices, construction, media
      * @param reasons              cheapest, most economical, sole supplier, contract partner, preferred list, other
+     * @param statuses             current status: in progress, completed, approvals received, dean pending, approved,
+     *                             rejected, sent, settled, archived
      * @param recipients           other persons the orders were delivered to
      */
     public record Activity(List<List<Long>> ordersPerWeekdayHour, long statusChangeCount,
             List<CountedOrder> mostChangedOrders, List<Long> approvals, List<Long> reasons, long insyOrderCount,
-            List<Ranked> recipients) {
+            List<Long> statuses, List<Ranked> recipients) {
     }
 
     /** One row of a matrix, {@code counts} is ordered like in {@link Activity}. */
@@ -92,6 +94,7 @@ public record WrapResponseDTO(int year, boolean inProgress, Own own, Open open, 
             List<RankedPerson> insy,
             List<PersonCounts> approvals,
             List<PersonCounts> reasons,
+            List<PersonCounts> statuses,
             long participantCount,
             long orderCount,
             List<Long> ordersPerMonth,

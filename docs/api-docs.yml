@@ -1916,6 +1916,7 @@ components:
         - approvals
         - reasons
         - insy_order_count
+        - statuses
         - recipients
       properties:
         orders_per_weekday_hour:
@@ -1945,6 +1946,11 @@ components:
         insy_order_count:
           type: integer
           format: int64
+        statuses:
+          type: array
+          items:
+            type: integer
+            format: int64
         recipients:
           type: array
           items:
@@ -2014,6 +2020,7 @@ components:
         - insy
         - approvals
         - reasons
+        - statuses
         - participant_count
         - order_count
         - orders_per_month
@@ -2058,6 +2065,10 @@ components:
           items:
             $ref: "#/components/schemas/WrapPersonCountsDTO"
         reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/WrapPersonCountsDTO"
+        statuses:
           type: array
           items:
             $ref: "#/components/schemas/WrapPersonCountsDTO"
