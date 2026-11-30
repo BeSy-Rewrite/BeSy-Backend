@@ -5,6 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -184,6 +188,28 @@ class WrapRepositoryTest {
         insertOrder(me, "2025-02-01", "DELETED", 1, "EUR", acme, "T1");
 
         assertThat(repository.findYears(me)).containsExactly(2026, 2024);
+    }
+
+    @Test
+    void should_count_orders_by_german_wall_clock_hour() {
+        insertOrder(me, "2026-01-14 08:30", "SENT", 1, "EUR", acme, "T1");
+        insertOrder(me, "2026-07-14 08:30", "SENT", 1, "EUR", acme, "T1");
+
+        List<Long> hours = repository.loadOwn(me, YEAR).ordersPerHour();
+
+        List<Long> expected = new ArrayList<>(Collections.nCopies(24, 0L));
+        for (LocalDateTime created : List.of(LocalDateTime.of(2026, 1, 14, 8, 30), LocalDateTime.of(2026, 7, 14, 8, 30))) {
+            int hour = created.atZone(ZoneId.systemDefault()).withZoneSameInstant(ZoneId.of("Europe/Berlin")).getHour();
+            expected.set(hour, expected.get(hour) + 1);
+        }
+        assertThat(hours).isEqualTo(expected);
+    }
+
+    @Test
+    void should_not_count_orders_without_a_time_as_midnight_orders() {
+        insertOrder(me, "2026-01-14", "SENT", 1, "EUR", acme, "T1");
+
+        assertThat(repository.loadOwn(me, YEAR).ordersPerHour()).hasSize(24).containsOnly(0L);
     }
 
     @Test

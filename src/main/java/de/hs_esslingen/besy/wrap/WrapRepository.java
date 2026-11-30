@@ -2,6 +2,7 @@ package de.hs_esslingen.besy.wrap;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -109,6 +110,7 @@ public class WrapRepository {
                 itemQuantity(params),
                 histogram("mine", "month", 12, params),
                 histogram("mine", "isodow", 7, params),
+                ordersPerHour(params),
                 volume(params),
                 first("SELECT id, content_description, created_date::date AS day FROM mine ORDER BY created_date, id LIMIT 1",
                         params,
@@ -254,6 +256,23 @@ public class WrapRepository {
                 rs -> {
                     result.set(rs.getInt("bucket") - 1, rs.getLong("n"));
                 });
+        return result;
+    }
+
+    /**
+     * Creation dates are stored in the time zone of the server, which is usually UTC in a container. Orders created
+     * at exactly midnight were taken over from the old system without a time.
+     */
+    private List<Long> ordersPerHour(MapSqlParameterSource params) {
+        List<Long> result = new ArrayList<>(Collections.nCopies(24, 0L));
+        params.addValue("serverZone", ZoneId.systemDefault().getId());
+        jdbc.query(ORDERS + """
+                SELECT extract(hour FROM created_date AT TIME ZONE :serverZone AT TIME ZONE 'Europe/Berlin')::int AS hour,
+                       count(*) AS n
+                FROM mine WHERE created_date::time <> '00:00' GROUP BY hour
+                """, params, rs -> {
+            result.set(rs.getInt("hour"), rs.getLong("n"));
+        });
         return result;
     }
 

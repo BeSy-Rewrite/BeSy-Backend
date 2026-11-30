@@ -14,7 +14,7 @@ import java.util.List;
 public record WrapResponseDTO(int year, boolean inProgress, Own own, Open open, Usage usage, Previous previous,
         Rankings rankings) {
 
-    /** Lists have a fixed length: 12 months (January first), 7 weekdays (Monday first). */
+    /** Lists have a fixed length: 12 months (January first), 7 weekdays (Monday first), 24 hours. */
     public record Own(
             long orderCount,
             long draftCount,
@@ -23,6 +23,7 @@ public record WrapResponseDTO(int year, boolean inProgress, Own own, Open open, 
             long itemQuantity,
             List<Long> ordersPerMonth,
             List<Long> ordersPerWeekday,
+            List<Long> ordersPerHour,
             List<Money> volume,
             FirstOrder firstOrder,
             List<Ranked> topSuppliers,
