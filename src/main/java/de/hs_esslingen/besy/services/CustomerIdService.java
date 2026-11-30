@@ -1,5 +1,11 @@
 package de.hs_esslingen.besy.services;
 
+import java.util.List;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import de.hs_esslingen.besy.dtos.request.CustomerIdRequestDTO;
 import de.hs_esslingen.besy.dtos.response.CustomerIdResponseDTO;
 import de.hs_esslingen.besy.exceptions.EntityAlreadyExistsException;
@@ -11,13 +17,10 @@ import de.hs_esslingen.besy.models.Supplier;
 import de.hs_esslingen.besy.repositories.CustomerIdRepository;
 import de.hs_esslingen.besy.repositories.SupplierRepository;
 import lombok.AllArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 @Service
 @AllArgsConstructor
+@Transactional
 public class CustomerIdService {
 
     private final CustomerIdRepository customerIdRepository;
@@ -33,7 +36,8 @@ public class CustomerIdService {
 
     public ResponseEntity<CustomerIdResponseDTO> createCustomerId(Integer supplierId, CustomerIdRequestDTO dto) {
         CustomerIdId customerIdId = new CustomerIdId(dto.getCustomerId(), supplierId);
-        if(customerIdRepository.existsById(customerIdId)) throw new EntityAlreadyExistsException("Lieferanten-ID existiert bereits.");
+        if (customerIdRepository.existsById(customerIdId))
+            throw new EntityAlreadyExistsException("Lieferanten-ID existiert bereits.");
 
         Supplier supplier = supplierRepository.getReferenceById(supplierId);
         CustomerId customerId = customerIdRequestMapper.toEntity(dto);

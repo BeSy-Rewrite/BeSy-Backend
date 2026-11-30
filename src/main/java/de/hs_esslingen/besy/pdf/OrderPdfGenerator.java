@@ -6,6 +6,7 @@ import java.io.IOException;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import de.hs_esslingen.besy.services.OrderService;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ public class OrderPdfGenerator {
     private final OrderPdfFormWriter formWriter;
     private final EmbeddedFontProvider fontProvider;
 
+    @Transactional(readOnly = true)
     public byte[] generate(Long orderId) throws IOException {
         try (PDDocument document = templateLoader.loadOrderTemplate()) {
             PDFOrder form = bindForm(document);

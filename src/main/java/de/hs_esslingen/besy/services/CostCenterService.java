@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import de.hs_esslingen.besy.dtos.request.CostCenterRequestDTO;
 import de.hs_esslingen.besy.dtos.request.UpdateCostCenterDTO;
@@ -18,6 +19,7 @@ import lombok.AllArgsConstructor;
 
 @Service
 @AllArgsConstructor
+@Transactional
 public class CostCenterService {
 
     private final CostCenterRepository costCenterRepository;

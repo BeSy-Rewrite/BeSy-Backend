@@ -1,5 +1,11 @@
 package de.hs_esslingen.besy.services;
 
+import java.util.List;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import de.hs_esslingen.besy.dtos.request.PersonRequestDTO;
 import de.hs_esslingen.besy.dtos.response.PersonResponseDTO;
 import de.hs_esslingen.besy.enums.AddressOwnerType;
@@ -12,13 +18,10 @@ import de.hs_esslingen.besy.models.Person;
 import de.hs_esslingen.besy.repositories.AddressRepository;
 import de.hs_esslingen.besy.repositories.PersonRepository;
 import lombok.AllArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 @Service
 @AllArgsConstructor
+@Transactional
 public class PersonService {
 
     private final PersonRepository personRepository;
@@ -41,9 +44,9 @@ public class PersonService {
     public ResponseEntity<PersonResponseDTO> createPerson(PersonRequestDTO personDTO) {
         Person person = personRequestMapper.toEntity(personDTO);
 
-        if(personDTO.getAddressId() != null){
+        if (personDTO.getAddressId() != null) {
             Address address = addressRepository.getReferenceById(personDTO.getAddressId());
-            if(address.getOwnerType() != AddressOwnerType.Person) {
+            if (address.getOwnerType() != AddressOwnerType.Person) {
                 throw new BadRequestException("Adresse ist keiner Person zugeordnet.");
             }
             person.setAddress(address);
@@ -53,14 +56,13 @@ public class PersonService {
         return ResponseEntity.ok(personResponseMapper.toDto(savedPerson));
     }
 
-
     public ResponseEntity<PersonResponseDTO> updatePerson(Long id, PersonRequestDTO personDTO) {
         Person person = personRepository.findById(id).get();
         personRequestMapper.partialUpdate(person, personDTO);
 
-        if(personDTO.getAddressId() != null){
+        if (personDTO.getAddressId() != null) {
             Address address = addressRepository.getReferenceById(personDTO.getAddressId());
-            if(address.getOwnerType() != AddressOwnerType.Person) {
+            if (address.getOwnerType() != AddressOwnerType.Person) {
                 throw new BadRequestException("Adresse ist keiner Person zugeordnet.");
             }
             person.setAddress(address);
@@ -73,6 +75,5 @@ public class PersonService {
     public boolean existsById(Long id) {
         return personRepository.existsById(id);
     }
-
 
 }
