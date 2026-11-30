@@ -11,8 +11,8 @@ import java.util.List;
  * @param previous   {@code null} without orders in the previous year
  * @param rankings   {@code null} if there is nobody to compare with
  */
-public record WrapResponseDTO(int year, boolean inProgress, Own own, Open open, Usage usage, Previous previous,
-        Rankings rankings) {
+public record WrapResponseDTO(int year, boolean inProgress, Own own, Open open, Usage usage, Activity activity,
+        Previous previous, Rankings rankings) {
 
     /** Lists have a fixed length: 12 months (January first), 7 weekdays (Monday first), 24 hours. */
     public record Own(
@@ -41,7 +41,24 @@ public record WrapResponseDTO(int year, boolean inProgress, Own own, Open open, 
             long mailCount) {
     }
 
-    public record Previous(long orderCount, long itemQuantity, List<Money> volume) {
+    /** The same figures for the previous year, so that every number can be compared. */
+    public record Previous(Own own, Open open, Usage usage, Activity activity) {
+    }
+
+    /**
+     * @param ordersPerWeekdayHour 7 rows (Monday first) of 24 hours
+     * @param mostChangedOrders    orders with the most status changes
+     * @param approvals            RZ/EDV, furniture, room for furniture, room for devices, construction, media
+     * @param reasons              cheapest, most economical, sole supplier, contract partner, preferred list, other
+     * @param recipients           other persons the orders were delivered to
+     */
+    public record Activity(List<List<Long>> ordersPerWeekdayHour, long statusChangeCount,
+            List<CountedOrder> mostChangedOrders, List<Long> approvals, List<Long> reasons, long insyOrderCount,
+            List<Ranked> recipients) {
+    }
+
+    /** One row of a matrix, {@code counts} is ordered like in {@link Activity}. */
+    public record PersonCounts(String name, List<Long> counts, boolean me) {
     }
 
     /**
@@ -70,6 +87,11 @@ public record WrapResponseDTO(int year, boolean inProgress, Own own, Open open, 
             List<RankedPerson> volume,
             List<RankedPerson> savings,
             List<RankedPerson> speed,
+            List<RankedPerson> pairs,
+            List<RankedPerson> statusChanges,
+            List<RankedPerson> insy,
+            List<PersonCounts> approvals,
+            List<PersonCounts> reasons,
             long participantCount,
             long orderCount,
             List<Long> ordersPerMonth,

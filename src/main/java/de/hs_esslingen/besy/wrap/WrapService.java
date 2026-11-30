@@ -36,10 +36,12 @@ public class WrapService {
         // a running year would always lose against a complete one, so compare the same days
         LocalDate previousEnd = inProgress ? today.minusYears(1).plusDays(1) : start;
 
-        Previous previous = repository.loadPrevious(userId, new WrapPeriod(start.minusYears(1), previousEnd));
+        WrapPeriod before = new WrapPeriod(start.minusYears(1), previousEnd);
+        Previous previous = repository.countOrders(userId, before) == 0 ? null
+                : new Previous(repository.loadOwn(userId, before), repository.loadOpen(userId, before, now),
+                        repository.loadUsage(userId, before, year - 1), repository.loadActivity(userId, before));
         return new WrapResponseDTO(year, inProgress, repository.loadOwn(userId, period),
                 repository.loadOpen(userId, period, now), repository.loadUsage(userId, period, year),
-                previous != null && previous.orderCount() > 0 ? previous : null,
-                repository.loadRankings(userId, period));
+                repository.loadActivity(userId, period), previous, repository.loadRankings(userId, period));
     }
 }

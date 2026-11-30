@@ -1,24 +1,29 @@
 package de.hs_esslingen.besy.wrap;
 
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import de.hs_esslingen.besy.wrap.WrapResponseDTO.Activity;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.BiggestOrder;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.CountedOrder;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.FirstOrder;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Money;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Open;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Own;
-import de.hs_esslingen.besy.wrap.WrapResponseDTO.Previous;
+import de.hs_esslingen.besy.wrap.WrapResponseDTO.PersonCounts;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Ranked;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.RankedPerson;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Rankings;
@@ -36,9 +41,11 @@ public class WrapRepository {
 
     private static final int MIN_PARTICIPANTS = 2;
     private static final int MAX_ITEMS = 50;
+    private static final int MAX_PAIRS = 50;
     private static final int UNLIMITED = Integer.MAX_VALUE;
 
     private static final int TOP_OWN = 3;
+    private static final int TOP_RECIPIENTS = 5;
 
     /** Opens a CTE list: {@code o} holds all orders of the period, {@code mine} those of the user. */
     private static final String ORDERS = """
@@ -65,8 +72,31 @@ public class WrapRepository {
                     SELECT order_id, max(price) AS highest FROM migrated_data.quotation GROUP BY order_id
                 ) q ON q.order_id = o.id
                 WHERE o.approved AND o.cur = 'EUR' AND o.quote_price > 0
+            ), changes AS (
+                SELECT o.id AS order_id, o.owner_user_id, greatest(count(h.id) - 1, 0) AS n
+                FROM o JOIN migrated_data.order_status_history h ON h.order_id = o.id
+                GROUP BY o.id, o.owner_user_id
+            ), exported AS (
+                SELECT o.id AS order_id, o.owner_user_id FROM o
+                WHERE EXISTS (SELECT 1 FROM migrated_data.item i WHERE i.order_id = o.id AND i.migrated_to_insy)
+            ), recipients AS (
+                SELECT o.owner_user_id, p.id AS person_id, concat_ws(' ', p.name, p.surname) AS recipient
+                FROM o JOIN migrated_data.person p ON p.id = o.delivery_person_id
+                JOIN migrated_data."user" u ON u.id = o.owner_user_id
+                WHERE lower(p.email) IS DISTINCT FROM lower(u.email)
+                  AND (lower(p.name), lower(p.surname)) IS DISTINCT FROM (lower(u.name), lower(u.surname))
             )
             """;
+
+    private static final List<String> APPROVALS = List.of("a.flag_edv_permission", "a.flag_furniture_permission",
+            "a.flag_furniture_room", "a.flag_investment_room", "a.flag_investment_structural_measures",
+            "a.flag_media_permission");
+    private static final List<String> REASONS = List.of("flag_decision_cheapest_offer",
+            "flag_decision_most_economical_offer", "flag_decision_sole_supplier", "flag_decision_contract_partner",
+            "flag_decision_preferred_supplier_list", "flag_decision_other_reasons");
+
+    /** Creation dates are stored in the time zone of the server, which is usually UTC in a container. */
+    private static final String GERMAN_TIME = "(created_date AT TIME ZONE :serverZone AT TIME ZONE 'Europe/Berlin')";
 
     /**
      * The search runs while typing and again for every page, and each run is logged. Only the last entry of such a
@@ -86,6 +116,10 @@ public class WrapRepository {
             """;
 
     private static final RowMapper<Ranked> RANKED = (rs, i) -> new Ranked(rs.getString("name"), rs.getLong("count"));
+    private static final RowMapper<RankedPerson> RANKED_PERSON = (rs, i) -> new RankedPerson(rs.getLong("place"),
+            rs.getString("name"), rs.getBigDecimal("score"), rs.getBoolean("me"));
+    private static final RowMapper<CountedOrder> COUNTED_ORDER = (rs, i) -> new CountedOrder(rs.getLong("id"),
+            rs.getString("label"), rs.getLong("count"));
     private static final RowMapper<TimedOrder> TIMED = (rs, i) -> new TimedOrder(rs.getLong("id"),
             rs.getString("label"), rs.getDouble("days"));
 
@@ -133,9 +167,36 @@ public class WrapRepository {
                 mailCount(params));
     }
 
-    public Previous loadPrevious(long userId, WrapPeriod period) {
+    public long countOrders(long userId, WrapPeriod period) {
+        return count("FROM mine", params(userId, period));
+    }
+
+    public Activity loadActivity(long userId, WrapPeriod period) {
         MapSqlParameterSource params = params(userId, period);
-        return new Previous(count("FROM mine", params), itemQuantity(params), volume(params));
+        List<List<Long>> weekdayHours = new ArrayList<>();
+        for (int day = 0; day < 7; day++) {
+            weekdayHours.add(new ArrayList<>(Collections.nCopies(24, 0L)));
+        }
+        jdbc.query(ORDERS + "SELECT extract(isodow FROM %s)::int AS day, extract(hour FROM %s)::int AS hour, count(*) AS n"
+                .formatted(GERMAN_TIME, GERMAN_TIME) + " FROM mine WHERE created_date::time <> '00:00' GROUP BY day, hour",
+                params, rs -> {
+                    weekdayHours.get(rs.getInt("day") - 1).set(rs.getInt("hour"), rs.getLong("n"));
+                });
+        return new Activity(
+                weekdayHours,
+                count("FROM changes JOIN mine ON mine.id = changes.order_id", "coalesce(sum(changes.n), 0)", params),
+                jdbc.query(ORDERS + """
+                        SELECT mine.id, mine.content_description AS label, changes.n AS count
+                        FROM changes JOIN mine ON mine.id = changes.order_id
+                        WHERE changes.n > 0 ORDER BY count DESC, mine.id LIMIT
+                        """ + TOP_OWN, params, COUNTED_ORDER),
+                flags("FROM mine JOIN migrated_data.approvals a ON a.order_id = mine.id", APPROVALS, params),
+                flags("FROM mine", REASONS, params),
+                count("FROM exported JOIN mine ON mine.id = exported.order_id", params),
+                jdbc.query(ORDERS + """
+                        SELECT recipient AS name, count(*) AS count FROM recipients WHERE owner_user_id = :user
+                        GROUP BY person_id, recipient ORDER BY count DESC, recipient LIMIT
+                        """ + TOP_RECIPIENTS, params, RANKED));
     }
 
     public Open loadOpen(long userId, WrapPeriod period, LocalDateTime now) {
@@ -173,7 +234,7 @@ public class WrapRepository {
                         GROUP BY mine.id, label HAVING sum((p.preferences ->> 'mailCount')::int) > 0
                         ORDER BY count DESC, mine.id LIMIT 1
                         """, params,
-                        (rs, i) -> new CountedOrder(rs.getLong("id"), rs.getString("label"), rs.getLong("count"))),
+                        COUNTED_ORDER),
                 jdbc.queryForObject(SEARCHES + "SELECT count(*) FROM finished", params, Long.class),
                 topSearch,
                 tracked("totalTime", params),
@@ -208,6 +269,12 @@ public class WrapRepository {
                         """, "DESC", params),
                 people("SELECT owner_user_id, round(avg(days)::numeric, 1) AS score FROM timed GROUP BY owner_user_id",
                         "ASC", params),
+                pairs(params),
+                people("SELECT owner_user_id, round(avg(n), 1) AS score FROM changes GROUP BY owner_user_id HAVING sum(n) > 0",
+                        "DESC", params),
+                people("SELECT owner_user_id, count(*) AS score FROM exported GROUP BY owner_user_id", "DESC", params),
+                matrix("FROM o JOIN migrated_data.approvals a ON a.order_id = o.id", APPROVALS, params),
+                matrix("FROM o", REASONS, params),
                 participants,
                 count("FROM o", params),
                 histogram("o", "month", 12, params),
@@ -235,11 +302,48 @@ public class WrapRepository {
     private static MapSqlParameterSource params(long userId, WrapPeriod period) {
         return new MapSqlParameterSource("user", userId)
                 .addValue("from", period.from().atStartOfDay())
-                .addValue("to", period.to().atStartOfDay());
+                .addValue("to", period.to().atStartOfDay())
+                .addValue("serverZone", ZoneId.systemDefault().getId());
     }
 
     private long count(String from, MapSqlParameterSource params) {
         return jdbc.queryForObject(ORDERS + "SELECT count(*) " + from, params, Long.class);
+    }
+
+    private long count(String from, String expression, MapSqlParameterSource params) {
+        return jdbc.queryForObject(ORDERS + "SELECT " + expression + " " + from, params, Long.class);
+    }
+
+    private static String flagCounts(List<String> flags) {
+        return flags.stream().map(flag -> "count(*) FILTER (WHERE " + flag + ")").collect(Collectors.joining(", "));
+    }
+
+    private static List<Long> readCounts(ResultSet rs, int firstColumn, int size) throws SQLException {
+        List<Long> counts = new ArrayList<>();
+        for (int i = 0; i < size; i++) {
+            counts.add(rs.getLong(firstColumn + i));
+        }
+        return counts;
+    }
+
+    private List<Long> flags(String from, List<String> flags, MapSqlParameterSource params) {
+        return jdbc.queryForObject(ORDERS + "SELECT " + flagCounts(flags) + " " + from, params,
+                (rs, i) -> readCounts(rs, 1, flags.size()));
+    }
+
+    private List<PersonCounts> matrix(String from, List<String> flags, MapSqlParameterSource params) {
+        return jdbc.query(ORDERS + "SELECT concat_ws(' ', u.name, u.surname) AS name, u.id = :user AS me, "
+                + flagCounts(flags) + " " + from + " JOIN migrated_data.\"user\" u ON u.id = o.owner_user_id"
+                + " GROUP BY u.id, u.name, u.surname ORDER BY name, u.id", params,
+                (rs, i) -> new PersonCounts(rs.getString("name"), readCounts(rs, 3, flags.size()), rs.getBoolean("me")))
+                .stream()
+                .filter(person -> total(person) > 0)
+                .sorted(Comparator.comparingLong(WrapRepository::total).reversed())
+                .toList();
+    }
+
+    private static long total(PersonCounts person) {
+        return person.counts().stream().mapToLong(Long::longValue).sum();
     }
 
     private long itemQuantity(MapSqlParameterSource params) {
@@ -259,20 +363,13 @@ public class WrapRepository {
         return result;
     }
 
-    /**
-     * Creation dates are stored in the time zone of the server, which is usually UTC in a container. Orders created
-     * at exactly midnight were taken over from the old system without a time.
-     */
+    /** Orders created at exactly midnight were taken over from the old system without a time. */
     private List<Long> ordersPerHour(MapSqlParameterSource params) {
         List<Long> result = new ArrayList<>(Collections.nCopies(24, 0L));
-        params.addValue("serverZone", ZoneId.systemDefault().getId());
-        jdbc.query(ORDERS + """
-                SELECT extract(hour FROM created_date AT TIME ZONE :serverZone AT TIME ZONE 'Europe/Berlin')::int AS hour,
-                       count(*) AS n
-                FROM mine WHERE created_date::time <> '00:00' GROUP BY hour
-                """, params, rs -> {
-            result.set(rs.getInt("hour"), rs.getLong("n"));
-        });
+        jdbc.query(ORDERS + "SELECT extract(hour FROM " + GERMAN_TIME + ")::int AS hour, count(*) AS n"
+                + " FROM mine WHERE created_date::time <> '00:00' GROUP BY hour", params, rs -> {
+                    result.set(rs.getInt("hour"), rs.getLong("n"));
+                });
         return result;
     }
 
@@ -352,8 +449,17 @@ public class WrapRepository {
                 FROM (%s) scores JOIN migrated_data."user" u ON u.id = scores.owner_user_id
                 ORDER BY place, name, u.id
                 """.formatted(direction, scores), params,
-                (rs, i) -> new RankedPerson(rs.getLong("place"), rs.getString("name"), rs.getBigDecimal("score"),
-                        rs.getBoolean("me")));
+                RANKED_PERSON);
+    }
+
+    private List<RankedPerson> pairs(MapSqlParameterSource params) {
+        return jdbc.query(ORDERS + """
+                SELECT rank() OVER (ORDER BY count(*) DESC) AS place, count(*) AS score, u.id = :user AS me,
+                       concat_ws(' ', u.name, u.surname) || ' für ' || r.recipient AS name
+                FROM recipients r JOIN migrated_data."user" u ON u.id = r.owner_user_id
+                GROUP BY u.id, u.name, u.surname, r.person_id, r.recipient
+                ORDER BY place, name, u.id LIMIT
+                """ + MAX_PAIRS, params, RANKED_PERSON);
     }
 
     private <T> T first(String sql, MapSqlParameterSource params, RowMapper<T> mapper) {

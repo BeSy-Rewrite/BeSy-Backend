@@ -21,10 +21,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import de.hs_esslingen.besy.PostgresTestContainerConfig;
+import de.hs_esslingen.besy.wrap.WrapResponseDTO.Activity;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.CountedOrder;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Money;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Open;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Own;
+import de.hs_esslingen.besy.wrap.WrapResponseDTO.PersonCounts;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Ranked;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.RankedPerson;
 import de.hs_esslingen.besy.wrap.WrapResponseDTO.Rankings;
@@ -360,6 +362,164 @@ class WrapRepositoryTest {
     @Test
     void should_return_empty_usage_without_any_data() {
         assertThat(repository.loadUsage(me, YEAR, 2026)).isEqualTo(new Usage(null, 0, null, null, null, 0));
+    }
+
+    @Test
+    void should_cross_weekday_and_german_hour() {
+        // a Wednesday
+        insertOrder(me, "2026-01-14 08:30", "SENT", 1, "EUR", acme, "T1");
+        insertOrder(me, "2026-01-14 08:45", "SENT", 1, "EUR", acme, "T1");
+        insertOrder(me, "2026-01-15", "SENT", 1, "EUR", acme, "T1");
+
+        List<List<Long>> matrix = repository.loadActivity(me, YEAR).ordersPerWeekdayHour();
+
+        int hour = LocalDateTime.of(2026, 1, 14, 8, 30).atZone(ZoneId.systemDefault())
+                .withZoneSameInstant(ZoneId.of("Europe/Berlin")).getHour();
+        assertThat(matrix).hasSize(7).allSatisfy(row -> assertThat(row).hasSize(24));
+        assertThat(matrix.get(2).get(hour)).isEqualTo(2);
+        assertThat(matrix.stream().flatMap(List::stream).mapToLong(Long::longValue).sum()).isEqualTo(2);
+    }
+
+    @Test
+    void should_count_status_changes_without_the_initial_status() {
+        long busy = insertOrder(me, "2026-02-01", "SENT", 1, "EUR", acme, "T1");
+        insertStatus(busy, "IN_PROGRESS", "2026-02-01");
+        insertStatus(busy, "COMPLETED", "2026-02-02");
+        insertStatus(busy, "IN_PROGRESS", "2026-02-03");
+        insertStatus(busy, "COMPLETED", "2026-02-04");
+        long calm = insertOrder(me, "2026-02-01", "COMPLETED", 1, "EUR", acme, "T1");
+        insertStatus(calm, "IN_PROGRESS", "2026-02-01");
+        insertStatus(calm, "COMPLETED", "2026-02-02");
+        long untouched = insertOrder(me, "2026-02-01", "IN_PROGRESS", 1, "EUR", acme, "T1");
+        insertStatus(untouched, "IN_PROGRESS", "2026-02-01");
+
+        Activity activity = repository.loadActivity(me, YEAR);
+
+        assertThat(activity.statusChangeCount()).isEqualTo(4);
+        assertThat(activity.mostChangedOrders()).containsExactly(
+                new CountedOrder(busy, "Order 2026-02-01", 3), new CountedOrder(calm, "Order 2026-02-01", 1));
+    }
+
+    @Test
+    void should_count_each_kind_of_approval() {
+        long first = insertOrder(me, "2026-02-01", "SENT", 1, "EUR", acme, "T1");
+        long second = insertOrder(me, "2026-02-01", "SENT", 1, "EUR", acme, "T1");
+        jdbc.update("INSERT INTO migrated_data.approvals(order_id, flag_edv_permission, flag_media_permission) VALUES (?, true, true), (?, true, null)",
+                first, second);
+
+        assertThat(repository.loadActivity(me, YEAR).approvals()).containsExactly(2L, 0L, 0L, 0L, 0L, 1L);
+    }
+
+    @Test
+    void should_count_each_reason_for_choosing_a_supplier() {
+        long first = insertOrder(me, "2026-02-01", "SENT", 1, "EUR", acme, "T1");
+        long second = insertOrder(me, "2026-02-01", "SENT", 1, "EUR", acme, "T1");
+        jdbc.update("UPDATE migrated_data.\"order\" SET flag_decision_cheapest_offer = true WHERE id IN (?, ?)", first, second);
+        jdbc.update("UPDATE migrated_data.\"order\" SET flag_decision_other_reasons = true WHERE id = ?", second);
+
+        assertThat(repository.loadActivity(me, YEAR).reasons()).containsExactly(2L, 0L, 0L, 0L, 0L, 1L);
+    }
+
+    @Test
+    void should_count_orders_exported_to_insy_once() {
+        long exported = insertOrder(me, "2026-02-01", "SETTLED", 1, "EUR", acme, "T1");
+        insertItem(exported, 1, "a", 1);
+        insertItem(exported, 2, "b", 1);
+        long local = insertOrder(me, "2026-02-01", "SETTLED", 1, "EUR", acme, "T1");
+        insertItem(local, 1, "a", 1);
+        jdbc.update("UPDATE migrated_data.item SET migrated_to_insy = true WHERE order_id = ?", exported);
+
+        assertThat(repository.loadActivity(me, YEAR).insyOrderCount()).isEqualTo(1);
+    }
+
+    @Test
+    void should_name_whom_the_orders_were_for_except_oneself() {
+        long prof = insertPerson("Prof", "x@wrap.test");
+        long myself = insertPerson("Other name", "ME@wrap.test");
+        for (int i = 0; i < 2; i++) {
+            insertOrderFor(me, prof);
+        }
+        insertOrderFor(me, myself);
+        insertOrderFor(me, insertPerson("Lab", null));
+
+        assertThat(repository.loadActivity(me, YEAR).recipients())
+                .containsExactly(new Ranked("Prof x", 2), new Ranked("Lab x", 1));
+    }
+
+    @Test
+    void should_return_empty_activity_without_orders() {
+        Activity activity = repository.loadActivity(me, YEAR);
+
+        assertThat(activity.statusChangeCount()).isZero();
+        assertThat(activity.mostChangedOrders()).isEmpty();
+        assertThat(activity.approvals()).containsExactly(0L, 0L, 0L, 0L, 0L, 0L);
+        assertThat(activity.reasons()).containsExactly(0L, 0L, 0L, 0L, 0L, 0L);
+        assertThat(activity.recipients()).isEmpty();
+    }
+
+    @Test
+    void should_rank_pairs_of_orderer_and_recipient() {
+        long other = insertUser("other");
+        long prof = insertPerson("Prof", "p@wrap.test");
+        insertOrderFor(me, prof);
+        insertOrderFor(other, prof);
+        insertOrderFor(other, prof);
+        insertOrderFor(other, insertPerson("Self", "other@wrap.test"));
+
+        assertThat(repository.loadRankings(me, YEAR).pairs()).containsExactly(
+                new RankedPerson(1, "other x für Prof x", new BigDecimal("2"), false),
+                new RankedPerson(2, "me x für Prof x", new BigDecimal("1"), true));
+    }
+
+    @Test
+    void should_rank_status_changes_per_order_and_insy_exports() {
+        long other = insertUser("other");
+        long mine = insertOrder(me, "2026-02-01", "SENT", 1, "EUR", acme, "T1");
+        insertStatus(mine, "IN_PROGRESS", "2026-02-01");
+        insertStatus(mine, "COMPLETED", "2026-02-02");
+        long theirs = insertOrder(other, "2026-02-01", "SENT", 1, "EUR", acme, "T1");
+        for (String status : List.of("IN_PROGRESS", "COMPLETED", "APPROVED", "SENT")) {
+            insertStatus(theirs, status, "2026-02-02");
+        }
+        insertItem(theirs, 1, "a", 1);
+        jdbc.update("UPDATE migrated_data.item SET migrated_to_insy = true WHERE order_id = ?", theirs);
+
+        Rankings rankings = repository.loadRankings(me, YEAR);
+
+        assertThat(rankings.statusChanges()).containsExactly(
+                new RankedPerson(1, "other x", new BigDecimal("3.0"), false),
+                new RankedPerson(2, "me x", new BigDecimal("1.0"), true));
+        assertThat(rankings.insy()).containsExactly(new RankedPerson(1, "other x", new BigDecimal("1"), false));
+    }
+
+    @Test
+    void should_build_matrices_of_approvals_and_reasons_for_everyone() {
+        long other = insertUser("other");
+        insertUser("without orders");
+        long mine = insertOrder(me, "2026-02-01", "SENT", 1, "EUR", acme, "T1");
+        long theirs = insertOrder(other, "2026-02-01", "SENT", 1, "EUR", acme, "T1");
+        jdbc.update("INSERT INTO migrated_data.approvals(order_id, flag_edv_permission, flag_furniture_room) VALUES (?, true, null), (?, true, true)",
+                mine, theirs);
+        jdbc.update("UPDATE migrated_data.\"order\" SET flag_decision_sole_supplier = true WHERE id = ?", mine);
+
+        Rankings rankings = repository.loadRankings(me, YEAR);
+
+        assertThat(rankings.approvals()).containsExactly(
+                new PersonCounts("other x", List.of(1L, 0L, 1L, 0L, 0L, 0L), false),
+                new PersonCounts("me x", List.of(1L, 0L, 0L, 0L, 0L, 0L), true));
+        assertThat(rankings.reasons()).containsExactly(
+                new PersonCounts("me x", List.of(0L, 0L, 1L, 0L, 0L, 0L), true));
+    }
+
+    private long insertPerson(String name, String email) {
+        return jdbc.queryForObject(
+                "INSERT INTO migrated_data.person(name, surname, email, gender) VALUES (?, 'x', ?, 'd') RETURNING id",
+                Long.class, name, email);
+    }
+
+    private void insertOrderFor(long owner, long person) {
+        long order = insertOrder(owner, "2026-02-01", "SENT", 1, "EUR", acme, "T1");
+        jdbc.update("UPDATE migrated_data.\"order\" SET delivery_person_id = ? WHERE id = ?", person, order);
     }
 
     private void insertSearch(long user, String query, String time) {
